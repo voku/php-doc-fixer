@@ -28,7 +28,7 @@ final class PhpStubsReader
     /**
      * @return array
      *
-     * @phpstan-return array<string, array{return: string, params?: array<string, string>}>
+     * @phpstan-return array<string, array{return: string, params?: array<string, string>}> An empty type means that the stub does not declare one.
      */
     public function parse(): array
     {
@@ -50,55 +50,22 @@ final class PhpStubsReader
                 [$this->stubsFileExtension]
             );
 
+            $declared = (new DeclaredSignaturesReader($this->path, $this->stubsFileExtension))->parse();
+
             $return = [];
-            $functionInfo = $phpCode->getFunctionsInfo();
-            foreach ($functionInfo as $functionName => $info) {
-                $returnTypeTmp = $this->normalizeType(
-                    $info['returnTypes']['type'] ?? null,
-                    $info['returnTypes']['typeFromPhpDocSimple'] ?? null
-                );
-
-                $return[$functionName]['return'] = $returnTypeTmp;
-                if ($return[$functionName]['return'] === '') {
-                    $return[$functionName]['return'] = 'void';
-                }
-
-                foreach ($info['paramsTypes'] as $paramName => $paramTypes) {
-                    $paramTypeTmp = $this->normalizeType(
-                        $paramTypes['type'] ?? null,
-                        $paramTypes['typeFromPhpDocSimple'] ?? null
-                    );
-
-                    $return[$functionName]['params'][$paramName] = $paramTypeTmp;
-                }
+            foreach ($phpCode->getFunctionsInfo() as $functionName => $info) {
+                $return[$functionName] = $this->readTypes($info, $declared['signatures'][$functionName] ?? null);
             }
 
             foreach ($phpCode->getClasses() as $class) {
-                $methodInfo = $class->getMethodsInfo();
                 $className = (string) $class->name;
-                foreach ($methodInfo as $methodName => $info) {
-                    $returnTypeTmp = $this->normalizeType(
-                        $info['returnTypes']['type'] ?? null,
-                        $info['returnTypes']['typeFromPhpDocSimple'] ?? null
-                    );
-
-                    $return[$className . '::' . $methodName]['return'] = $returnTypeTmp;
-                    if ($return[$className . '::' . $methodName]['return'] === '') {
-                        $return[$className . '::' . $methodName]['return'] = 'void';
-                    }
-
-                    foreach ($info['paramsTypes'] as $paramName => $paramTypes) {
-                        $paramTypeTmp = $this->normalizeType(
-                            $paramTypes['type'] ?? null,
-                            $paramTypes['typeFromPhpDocSimple'] ?? null
-                        );
-
-                        $return[$className . '::' . $methodName]['params'][$paramName] = $paramTypeTmp;
-                    }
+                foreach ($class->getMethodsInfo() as $methodName => $info) {
+                    $name = $className . '::' . $methodName;
+                    $return[$name] = $this->readTypes($info, $declared['signatures'][$name] ?? null);
                 }
             }
 
-            return $return;
+            return $this->inheritMethods($return, $declared['signatures'], $declared['parents']);
         } finally {
             \restore_error_handler();
         }
@@ -112,6 +79,79 @@ final class PhpStubsReader
     public function removeArrayValueInfo(string $phpdoc_type): string
     {
         return TypeNormalizer::removeArrayValueInfo($phpdoc_type);
+    }
+
+    /**
+     * The signature from the stub wins, the parsed info (phpdoc + reflection) is only used for types the stub does not declare.
+     *
+     * @param array      $info
+     * @param array|null $declaredSignature
+     *
+     * @phpstan-param array{returnTypes: array<string, string|null>, paramsTypes: array<string, array<string, string|null>>} $info
+     * @phpstan-param array{return: string|null, params: array<string, string|null>}|null $declaredSignature
+     *
+     * @return array
+     *
+     * @phpstan-return array{return: string, params?: array<string, string>}
+     */
+    private function readTypes(array $info, ?array $declaredSignature): array
+    {
+        $types = [
+            'return' => $this->normalizeType(
+                $declaredSignature['return'] ?? $info['returnTypes']['type'] ?? null,
+                $info['returnTypes']['typeFromPhpDocSimple'] ?? null
+            ),
+        ];
+
+        foreach (\array_keys($declaredSignature['params'] ?? $info['paramsTypes']) as $paramName) {
+            $types['params'][$paramName] = $this->normalizeType(
+                $declaredSignature['params'][$paramName] ?? $info['paramsTypes'][$paramName]['type'] ?? null,
+                $info['paramsTypes'][$paramName]['typeFromPhpDocSimple'] ?? null
+            );
+        }
+
+        return $types;
+    }
+
+    /**
+     * Methods that are not re-declared in a class have the signature of the closest parent class that declares them.
+     *
+     * @param array<string, array{return: string, params?: array<string, string>}>             $types
+     * @param array<string, array{return: string|null, params: array<string, string|null>}> $signatures
+     * @param array<string, string>                                                             $parents
+     *
+     * @return array<string, array{return: string, params?: array<string, string>}>
+     */
+    private function inheritMethods(array $types, array $signatures, array $parents): array
+    {
+        $methodsByClass = [];
+        foreach (\array_keys($signatures) as $name) {
+            if (\strpos($name, '::') !== false) {
+                [$className, $methodName] = \explode('::', $name, 2);
+                $methodsByClass[$className][] = $methodName;
+            }
+        }
+
+        foreach ($parents as $className => $parentClassName) {
+            $known = \array_fill_keys($methodsByClass[$className] ?? [], true);
+            $visited = [$className => true];
+
+            while ($parentClassName !== null && !isset($visited[$parentClassName])) {
+                $visited[$parentClassName] = true;
+
+                foreach ($methodsByClass[$parentClassName] ?? [] as $methodName) {
+                    $parentMethod = $parentClassName . '::' . $methodName;
+                    if (!isset($known[$methodName]) && isset($types[$parentMethod])) {
+                        $types[$className . '::' . $methodName] = $types[$parentMethod];
+                        $known[$methodName] = true;
+                    }
+                }
+
+                $parentClassName = $parents[$parentClassName] ?? null;
+            }
+        }
+
+        return $types;
     }
 
     private function normalizeType(?string $nativeType, ?string $phpDocType): string

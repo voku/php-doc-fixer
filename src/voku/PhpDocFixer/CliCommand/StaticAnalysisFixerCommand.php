@@ -94,8 +94,13 @@ final class StaticAnalysisFixerCommand extends Command
                 continue;
             }
 
+            // call maps always need a return type, so that a missing one in the stubs is "void" here
+            if ($stubsInfo[$functionName_or_classAndMethodName]['return'] === '') {
+                $stubsInfo[$functionName_or_classAndMethodName]['return'] = 'void';
+            }
+
             if (
-                ($stubsInfo[$functionName_or_classAndMethodName]['return'] ?? '') !== ($types['return'] ?? '')
+                $stubsInfo[$functionName_or_classAndMethodName]['return'] !== ($types['return'] ?? '')
                 ||
                 \array_values($stubsInfo[$functionName_or_classAndMethodName]['params'] ?? []) !== \array_values($types['params'] ?? [])
             ) {

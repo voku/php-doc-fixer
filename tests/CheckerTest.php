@@ -74,6 +74,40 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $PhpStubsInfo['refined_phpdoc_types']);
     }
 
+    public static function testPhpStubsReaderPrefersTheStubOverTheRunningPhpVersion(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            [
+                'return' => 'true',
+                'params' => [
+                    'not_the_runtime_name' => 'array',
+                    'second'               => 'float|null',
+                ],
+            ],
+            $PhpStubsInfo['strlen']
+        );
+        static::assertSame(['return' => 'string'], $PhpStubsInfo['ArrayObject::count']);
+        static::assertSame(
+            ['return' => '', 'params' => ['not_the_runtime_name' => 'string']],
+            $PhpStubsInfo['ArrayObject::__construct']
+        );
+        static::assertSame(['return' => ''], $PhpStubsInfo['ArrayObject::getFlags']);
+    }
+
+    public static function testPhpStubsReaderResolvesInheritedMethodsFromTheStubs(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            ['return' => 'null|string', 'params' => ['value' => 'int']],
+            $PhpStubsInfo['ArrayObject::inherited']
+        );
+    }
+
     public static function testPhpDocXmlReader(): void
     {
         $xmlPath = __DIR__ . '/fixtures/bcpow.xml';

@@ -285,6 +285,18 @@ final class CliCommandTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testPhpDocFixerCommandIgnoresReturnTypesTheStubDoesNotDeclare(): void
+    {
+        $commandTester = new CommandTester(new PhpDocFixerCommand());
+        $exitCode = $commandTester->execute([
+            'path' => __DIR__ . '/fixtures/undeclared-return-type.xml',
+            '--stubs-path' => __DIR__ . '/fixtures/stubs/runtime-symbols',
+        ]);
+
+        static::assertSame(Command::SUCCESS, $exitCode);
+        static::assertStringContainsString('0 errors found', $commandTester->getDisplay());
+    }
+
     public function testPhpDocFixerCommandIgnoresDuplicateSynopsisNamesInOneFile(): void
     {
         $commandTester = new CommandTester(new PhpDocFixerCommand());

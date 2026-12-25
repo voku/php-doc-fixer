@@ -16,6 +16,7 @@
     ],
     "require": {
         "php": ">=7.4",
+        "nikic/php-parser": "^4.18 || ^5",
         "voku/simple-php-code-parser": "^0.16.6 || ^0.21",
         "voku/simple_html_dom": "^4.8",
         "voku/portable-utf8": "~5.4",

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<refentry>
+ <refsect1 role="description">
+  <constructorsynopsis role="ArrayObject">
+   <modifier>public</modifier> <methodname>ArrayObject::__construct</methodname>
+   <methodparam><type>string</type><parameter>not_the_runtime_name</parameter></methodparam>
+  </constructorsynopsis>
+  <methodsynopsis role="ArrayObject">
+   <modifier>public</modifier> <type class="union"><type>int</type><type>string</type></type><methodname>ArrayObject::getFlags</methodname>
+   <void/>
+  </methodsynopsis>
+ </refsect1>
+</refentry>
