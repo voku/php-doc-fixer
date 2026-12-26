@@ -106,6 +106,28 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
             ['return' => 'null|string', 'params' => ['value' => 'int']],
             $PhpStubsInfo['ArrayObject::inherited']
         );
+        static::assertSame(
+            ['return' => 'null|string', 'params' => ['value' => 'int']],
+            $PhpStubsInfo['RuntimeSymbolsChild::fromInterface']
+        );
+    }
+
+    public static function testPhpStubsReaderUsesTheNewestLanguageLevelType(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/language-level-types/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            [
+                'return' => 'Vendor\Newest|false',
+                'params' => [
+                    'handle'       => 'Vendor\Handle',
+                    'only_default' => 'string',
+                    'native'       => 'string',
+                ],
+            ],
+            $PhpStubsInfo['language_level_types']
+        );
     }
 
     public static function testPhpDocXmlReader(): void

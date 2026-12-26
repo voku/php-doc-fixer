@@ -29,3 +29,16 @@ class ArrayObject extends RuntimeSymbolsParent
     {
     }
 }
+
+interface RuntimeSymbolsInterface
+{
+    public function fromInterface(int $value): ?string;
+}
+
+abstract class RuntimeSymbolsAbstract implements RuntimeSymbolsInterface
+{
+}
+
+class RuntimeSymbolsChild extends RuntimeSymbolsAbstract
+{
+}
