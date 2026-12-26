@@ -10,6 +10,8 @@ use voku\PhpDocFixer\Manual\Rule\DeprecationRule;
 use voku\PhpDocFixer\Manual\Rule\ExampleRule;
 use voku\PhpDocFixer\Manual\Rule\ExceptionRule;
 use voku\PhpDocFixer\Manual\Rule\IniSettingRule;
+use voku\PhpDocFixer\Manual\Rule\ManualRule;
+use voku\PhpDocFixer\Manual\Rule\MissingPageRule;
 use voku\PhpDocFixer\Manual\Rule\ParameterNameRule;
 use voku\PhpDocFixer\Manual\Rule\PatchRule;
 use voku\PhpDocFixer\Manual\Rule\PlaceholderRule;
@@ -46,6 +48,7 @@ final class ManualFixer
         ExceptionRule::class,
         ExampleRule::class,
         PlaceholderRule::class,
+        MissingPageRule::class,
     ];
 
     /**
@@ -102,6 +105,12 @@ final class ManualFixer
 
         foreach (\array_keys($usedTexts) as $file) {
             \array_push($fixed, ...$this->processFile($root . '/' . $file, $file, $write)[0]);
+        }
+
+        foreach ($path === $root ? $this->rules : [] as $rule) {
+            if ($rule instanceof ManualRule && $this->isWanted($rule)) {
+                \array_push($open, ...$rule->finish($this->sources));
+            }
         }
 
         return [$fixed, $open];
@@ -326,7 +335,7 @@ final class ManualFixer
                 continue;
             }
 
-            if ($this->topics !== [] && \array_intersect(\array_keys($rule::topics()), $this->topics) === []) {
+            if (!$this->isWanted($rule)) {
                 continue;
             }
 
@@ -338,6 +347,11 @@ final class ManualFixer
         }
 
         return $findings;
+    }
+
+    private function isWanted(Rule $rule): bool
+    {
+        return $this->topics === [] || \array_intersect(\array_keys($rule::topics()), $this->topics) !== [];
     }
 
     /**

@@ -69,6 +69,7 @@ There are two kinds of fixes, and the output counts them separately:
 | `example-outputs` | the messages of PHP 8 | "Undefined index/offset/variable" |
 | `exceptions` | the C code of the function (only the newest version) | only reported |
 | `placeholders` | the text of the template for new pages | only reported |
+| `missing-pages` | the stubs of the oldest version with the newest one, also if it is still in development | only reported, and only if the whole manual is checked |
 | all others | | only patches |
 
 Examples are parsed, but never executed. So an output that is wrong for another reason is not found.
@@ -84,6 +85,17 @@ A patch is a normal diff of `doc-en` with a description in the first line, and t
 A patch can also create a file in an existing directory (`git add -N` shows it in the diff), and it can add a text that many pages share to `language-snippets.ent` or `reference/<extension>/entities.ent`. The rules use such a text instead of writing the same one again, and it is only added if a page needs it. Patches are applied before the rules. With a single page as the path, only this page and its shared texts are changed, so pass the directory to create the new pages too.
 
 It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. If the same lines are on the page more than once, use more context, e.g. `git diff -U5`. Delete a patch as soon as it is merged in `php/doc-en`.
+
+#### weekly check
+
+The workflow "PHP manual" compares `php/doc-en` with `php-src` every Monday, also for new PHP versions. You can start it at any time: "Actions" > "PHP manual" > "Run workflow". Its summary shows what is new since the last check, and the artifact has the report and one patch for each topic. It never opens a pull request, because a person has to review every change for `php/doc-en`.
+
+The same check on your computer, it does not change the two repositories:
+
+```bash
+.github/scripts/check-manual.sh ../doc-en ../php-src /tmp/manual
+git -C ../doc-en apply /tmp/manual/patches/ini-settings.diff
+```
 
 ### supported checks and sources
 

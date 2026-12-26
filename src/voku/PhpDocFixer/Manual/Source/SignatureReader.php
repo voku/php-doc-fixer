@@ -4,31 +4,23 @@ declare(strict_types=1);
 
 namespace voku\PhpDocFixer\Manual\Source;
 
-use voku\PhpDocFixer\PhpStubs\PhpStubsReader;
 use voku\PhpDocFixer\Type\TypeNormalizer;
 use voku\SimplePhpParser\Model\BasePHPClass;
 use voku\SimplePhpParser\Model\PHPFunction;
 use voku\SimplePhpParser\Model\PHPMethod;
 use voku\SimplePhpParser\Model\PHPParameter;
+use voku\SimplePhpParser\Parsers\Helper\ParserContainer;
 
 /**
  * Reads the complete signatures from the stubs of php-src: PhpStubsReader only knows the types.
  */
 final class SignatureReader
 {
-    private const EXTENSION = '.stub.php';
-
-    public function __construct(private readonly string $path)
-    {
-    }
-
     /**
      * @return array<string, Signature|false> Keyed by the lower-case name, false if it is declared more than once.
      */
-    public function read(): array
+    public function read(ParserContainer $phpCode): array
     {
-        $phpCode = (new PhpStubsReader($this->path, true, self::EXTENSION))->parseCode();
-
         $signatures = [];
         foreach ($phpCode->getFunctions() as $function) {
             $signatures[\strtolower($function->name)] = $function->earlierDeclarations === []

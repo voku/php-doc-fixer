@@ -1,0 +1,74 @@
+name: PHP manual
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  # shows what a change of the fixer means for the real manual
+  pull_request:
+    paths:
+      - '.github/scripts/check-manual.sh'
+      - '.github/workflows/manual.yml'
+      - 'resources/patches/**'
+      - 'src/voku/PhpDocFixer/Manual/**'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    name: Compare php/doc-en with php-src
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: php-doc-fixer
+          persist-credentials: false
+      - name: Checkout php/doc-en
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: doc-en
+          persist-credentials: false
+          repository: php/doc-en
+      - name: Fetch the four newest versions of php-src and the next one
+        run: |
+          git init --quiet php-src
+          cd php-src
+          git remote add origin https://github.com/php/php-src
+          git ls-remote --heads origin 'PHP-*' > ../heads
+          { grep -oE 'refs/heads/PHP-[0-9]+\.[0-9]+$' ../heads | sort -V | tail -n 4; echo refs/heads/master; } \
+            | sed -E 's#^refs/heads/(.+)$#+refs/heads/\1:refs/remotes/origin/\1#' \
+            | xargs git fetch --quiet --depth 1 --no-tags origin
+          git checkout --quiet origin/master
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        working-directory: php-doc-fixer
+        run: composer install --prefer-dist --no-interaction --no-progress --no-dev
+      - name: Download the last report
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow manual.yml --branch main --status success --limit 1 --json databaseId --jq '.[].databaseId') || true
+          if [[ -z $run ]] || ! gh run download "$run" --name manual --dir last; then
+            echo 'There is no earlier report.'
+          fi
+      - name: Check
+        run: php-doc-fixer/.github/scripts/check-manual.sh doc-en php-src manual last/report.md
+      - name: Show the summary
+        if: ${{ !cancelled() && hashFiles('manual/summary.md') != '' }}
+        run: cat manual/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the report and the patches
+        if: ${{ !cancelled() && hashFiles('manual/summary.md') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manual
+          path: manual

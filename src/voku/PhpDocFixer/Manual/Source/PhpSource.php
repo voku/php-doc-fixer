@@ -4,15 +4,24 @@ declare(strict_types=1);
 
 namespace voku\PhpDocFixer\Manual\Source;
 
+use voku\PhpDocFixer\PhpStubs\PhpStubsReader;
+
 /**
  * One version of php-src, so a directory with the stubs and with the C files that register the ini settings.
  */
 final class PhpSource
 {
+    private const STUB_EXTENSION = '.stub.php';
+
     /**
      * @var array<string, Signature|false>|null
      */
     private ?array $signatures = null;
+
+    /**
+     * @var array<string, Declaration>|null
+     */
+    private ?array $declarations = null;
 
     /**
      * @var array<string, IniSetting|false>|null
@@ -41,9 +50,19 @@ final class PhpSource
      */
     public function findSignature(string $name): Signature|false|null
     {
-        $this->signatures ??= (new SignatureReader($this->path))->read();
+        $this->readStubs();
 
         return $this->signatures[\strtolower(\ltrim($name, '\\'))] ?? null;
+    }
+
+    /**
+     * @return array<string, Declaration> Everything that needs a page in the manual, keyed by the lower-case name.
+     */
+    public function declarations(): array
+    {
+        $this->readStubs();
+
+        return $this->declarations ?? [];
     }
 
     /**
@@ -66,5 +85,16 @@ final class PhpSource
         $signature = $this->findSignature($name);
 
         return $this->functions->findCode($signature instanceof Signature ? $signature->implementation : $name);
+    }
+
+    private function readStubs(): void
+    {
+        if ($this->signatures !== null) {
+            return;
+        }
+
+        $phpCode = (new PhpStubsReader($this->path, true, self::STUB_EXTENSION))->parseCode();
+        $this->signatures = (new SignatureReader())->read($phpCode);
+        $this->declarations = (new DeclarationReader($this->path))->read($phpCode);
     }
 }

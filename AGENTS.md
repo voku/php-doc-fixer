@@ -125,6 +125,8 @@ php bin/phpdocfixer static_analysis ../psalm/dictionaries/CallMap_84.php
 ## Behavior notes
 
 - `manual` only fixes what is wrong in all supported PHP versions; a difference to only some of them needs a changelog entry
+- `manual` reports new functions, classes and methods without a page (`missing-pages`) only if the path is the whole manual
+- the workflow "PHP manual" runs `.github/scripts/check-manual.sh` every week, its artifact has one patch for each topic
 - `run` compares return types and parameter names/types
 - `static_analysis` compares return types and parameter type order
 - `run` defaults to PhpStorm stubs if `--stubs-path` is omitted, so use the composer shortcuts or pass `../php-src/` explicitly for manual-page work
