@@ -26,6 +26,21 @@ namespace {
 
     function demo_nothing(): void {}
 
+    function demo_grown(int $a, ?bool $b = null, string $c = "x", int $new = 0): bool {}
+
+    #[\Deprecated(since: '8.6', message: 'use demo_types() instead')]
+    function demo_old(): void {}
+
+    #[\Deprecated(since: '8.6', message: "as it is not needed")]
+    function demo_shape_flip(): true {}
+
+    /** @alias demo_nothing */
+    #[\Deprecated(since: '8.6')]
+    function demo_old_alias(): void {}
+
+    #[\Deprecated(since: '8.4')]
+    function demo_older(): void {}
+
     function demo_renamed(string $haystack, int $max_length = 10): string {}
 
     function demo_throws(int $value): string {}
@@ -49,6 +64,15 @@ namespace Demo {
         abstract public function area(): float {}
 
         public static function create(string $name): static {}
+
+        /**
+         * @tentative-return-type
+         * @alias demo_shape_flip
+         */
+        #[\Deprecated(since: '8.6', message: "as it is not needed")]
+        public function flip(): true {}
+
+        public function copy(): static {}
 
         /** @prefer-ref $factor */
         public function scale(mixed $factor): void {}

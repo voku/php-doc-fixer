@@ -14,6 +14,7 @@ final class Signature
      * @param array<int, string>|null  $modifiers   Null if they can not be compared, e.g. for functions, for inherited
      *                                              methods or for the methods of an interface.
      * @param string                   $implementation The name of the function that has the C code, e.g. for an alias.
+     * @param Deprecation|null         $deprecation    Only the attribute, so PHP 8.3 has none.
      */
     public function __construct(
         public readonly string $name,
@@ -21,7 +22,8 @@ final class Signature
         public readonly bool $isNative,
         public readonly array $parameters,
         public readonly ?array $modifiers,
-        public readonly string $implementation
+        public readonly string $implementation,
+        public readonly ?Deprecation $deprecation = null
     ) {
     }
 

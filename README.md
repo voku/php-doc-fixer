@@ -62,6 +62,8 @@ There are two kinds of fixes, and the output counts them separately:
 | `synopsis-types`, `synopsis-parameters`, `synopsis-modifiers` | the stubs | if it is unambiguous |
 | `parameter-names` | the stubs | if only one parameter can be meant |
 | `return-values` | the return type in the stubs | `&return.success;`, `&return.void;` and `&return.true.always;` |
+| `deprecations` | the attribute `#[\Deprecated]` in the stubs | adds the warning and the entry in the changelog |
+| `changelog` | the stubs of each version with the one before | adds the entry if the return type changed from `bool` to `true` |
 | `ini-settings` | the `PHP_INI_ENTRY()` macros in the C files | if the handler has no check of its own |
 | `examples` | the PHP syntax and the signatures of the called functions | only reported |
 | `example-outputs` | the messages of PHP 8 | "Undefined index/offset/variable" |

@@ -93,6 +93,26 @@ final class PhpSources
     }
 
     /**
+     * @return array<int, PhpSource> Without the one that is still in development: a change there can be reverted, and
+     *                               nobody knows its version for the changelog.
+     */
+    public function released(): array
+    {
+        return \array_values(\array_filter($this->sources, static fn (PhpSource $source): bool => $source->isReleased));
+    }
+
+    /**
+     * @return Signature|null The signature in the newest released version, null if it is not there or ambiguous.
+     */
+    public function findReleasedSignature(string $name): ?Signature
+    {
+        $released = $this->released();
+        $signature = $released === [] ? null : $released[\array_key_last($released)]->findSignature($name);
+
+        return $signature instanceof Signature ? $signature : null;
+    }
+
+    /**
      * The only one that has all C files.
      */
     public function newest(): PhpSource

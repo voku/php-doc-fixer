@@ -1,0 +1,18 @@
+deprecated ways to call a function
+
+--- a/reference/mysqli/mysqli_stmt/construct.xml
++++ b/reference/mysqli/mysqli_stmt/construct.xml
+@@ -61,6 +61,13 @@
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry>
++       Omitting <parameter>query</parameter>, or passing &null;, is now
++       deprecated. Use <methodname>mysqli::prepare</methodname> instead.
++      </entry>
++     </row>
+      <row>
+       <entry>8.0.0</entry>
+       <entry>

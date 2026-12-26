@@ -23,16 +23,17 @@ final class PhpSource
 
     public function __construct(
         public readonly string $path,
-        public readonly string $label
+        public readonly string $label,
+        public readonly bool $isReleased = true
     ) {
     }
 
     public static function fromDirectory(string $path, ?string $label = null): self
     {
         $header = @\file_get_contents($path . '/main/php_version.h');
-        $version = $header !== false && \preg_match('/define PHP_VERSION "(\d+\.\d+)/', $header, $match) === 1 ? $match[1] : null;
+        \preg_match('/define PHP_VERSION "(\d+\.\d+)(\.0-dev)?/', (string) $header, $match);
 
-        return new self($path, $version ?? $label ?? \basename($path));
+        return new self($path, $match[1] ?? $label ?? \basename($path), !isset($match[2]));
     }
 
     /**

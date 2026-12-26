@@ -13,6 +13,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use voku\PhpDocFixer\Manual\Finding;
 use voku\PhpDocFixer\Manual\ManualFixer;
 use voku\PhpDocFixer\Manual\Source\PhpSources;
+use voku\PhpDocFixer\Manual\Xml\Snippets;
 
 /**
  * Checks the PHP manual with everything that we have, and fixes what is certain.
@@ -71,8 +72,8 @@ final class ManualCommand extends Command
         $output->writeln('PHP versions: ' . \implode(', ', $sources->labels()));
 
         $isFix = $input->getOption('fix') === true;
-        $fixer = new ManualFixer($sources, $topics);
         $root = $this->findRoot($path);
+        $fixer = new ManualFixer($sources, $topics, null, Snippets::read($root));
         $fixable = $open = $errors = [];
         foreach (ManualFixer::findPages($path) as $page) {
             $displayPath = \ltrim(\substr($page, \strlen($root)), '/\\');
