@@ -31,7 +31,7 @@ final class PhpSource
     public static function fromDirectory(string $path, ?string $label = null): self
     {
         $header = @\file_get_contents($path . '/main/php_version.h');
-        \preg_match('/define PHP_VERSION "(\d+\.\d+)(\.0-dev)?/', (string) $header, $match);
+        \preg_match('/define PHP_VERSION "(\d+\.\d+)(\.0(?:-dev|alpha|beta|RC))?/i', (string) $header, $match);
 
         return new self($path, $match[1] ?? $label ?? \basename($path), !isset($match[2]));
     }

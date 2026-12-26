@@ -97,6 +97,11 @@ final class PhpSourcesTest extends ManualTestCase
         static::assertNull($sources->findReleasedSignature('demo'));
         static::assertSame('8.6', $sources->findReleasedSignature('demo_old')->deprecation->since ?? null);
         static::assertNull(PhpSources::fromPaths([$directory])->findReleasedSignature('demo'));
+
+        foreach (['8.7.0alpha1' => 2, '8.7.0beta3' => 2, '8.7.0RC1' => 2, '8.7.0' => 3, '8.7.1-dev' => 3, '8.7.10RC1' => 3] as $version => $count) {
+            \file_put_contents($directory . '/main/php_version.h', '#define PHP_VERSION "' . $version . "\"\n");
+            static::assertCount($count, PhpSources::fromPaths([...self::PHP_SRC, $directory])->released(), $version);
+        }
     }
 
     public function testUnknownPath(): void

@@ -368,7 +368,7 @@ final class SynopsisRule implements Rule
         $isRepeated = ($element->attributes['rep'] ?? '') === 'repeat';
         $isOptional = $isRepeated || ($element->attributes['choice'] ?? '') === 'opt';
         $initializer = $element->firstChild('initializer');
-        $documented = $initializer === null ? null : $this->normalizeDefault($this->decode($page->inner($initializer)));
+        $documented = $initializer === null ? null : Parameter::normalizeDefault($this->decode($page->inner($initializer)));
 
         $defaults = [];
         $isAlwaysDifferent = true;
@@ -377,7 +377,7 @@ final class SynopsisRule implements Rule
                 return [];
             }
 
-            $default = $parameter->default === null || $parameter->default === 'UNKNOWN' ? null : $this->normalizeDefault($parameter->default);
+            $default = $parameter->default === null || $parameter->default === 'UNKNOWN' ? null : Parameter::normalizeDefault($parameter->default);
             if ($parameter->isOptional() === $isOptional && $default === $documented) {
                 $isAlwaysDifferent = false;
             }
@@ -453,21 +453,6 @@ final class SynopsisRule implements Rule
         $text = (string) \preg_replace('/&(null|true|false);/', '$1', \strip_tags($xml));
 
         return \html_entity_decode($text, \ENT_QUOTES | \ENT_XML1);
-    }
-
-    private function normalizeDefault(string $default): string
-    {
-        // but not in a string
-        $default = (string) \preg_replace('/(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')(*SKIP)(*FAIL)|\s+/s', '', $default);
-        // "0o644" and "0644", "\\Random\\IntervalBoundary::ClosedOpen" and "IntervalBoundary::ClosedOpen"
-        $default = (string) \preg_replace(['/^0o(?=[0-7]+$)/i', '/^\\\\?(?:\w+\\\\)*(?=\w)/'], ['0', ''], $default);
-        $default = \str_replace('\'', '"', $default);
-        $lower = \strtolower($default);
-        if ($lower === 'array()') {
-            return '[]';
-        }
-
-        return \in_array($lower, ['null', 'true', 'false'], true) ? $lower : $default;
     }
 
     /**

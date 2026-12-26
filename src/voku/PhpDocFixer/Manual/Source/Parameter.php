@@ -28,4 +28,22 @@ final class Parameter
     {
         return $this->default !== null;
     }
+
+    /**
+     * Two expressions for the same value are equal afterwards, e.g. "0o644" and "0644".
+     */
+    public static function normalizeDefault(string $default): string
+    {
+        // but not in a string
+        $default = (string) \preg_replace('/(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')(*SKIP)(*FAIL)|\s+/s', '', $default);
+        // "0o644" and "0644", "\\Random\\IntervalBoundary::ClosedOpen" and "IntervalBoundary::ClosedOpen"
+        $default = (string) \preg_replace(['/^0o(?=[0-7]+$)/i', '/^\\\\?(?:\w+\\\\)*(?=\w)/'], ['0', ''], $default);
+        $default = \str_replace('\'', '"', $default);
+        $lower = \strtolower($default);
+        if ($lower === 'array()') {
+            return '[]';
+        }
+
+        return \in_array($lower, ['null', 'true', 'false'], true) ? $lower : $default;
+    }
 }

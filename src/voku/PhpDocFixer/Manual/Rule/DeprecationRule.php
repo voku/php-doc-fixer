@@ -96,15 +96,39 @@ final class DeprecationRule implements Rule
         $entity = '&warn\.deprecated\.[\w.-]*-' . \str_replace('.', '-', $since) . '-0\b';
         $text = '<(?:warning|caution|note)\b(?:(?!</(?:warning|caution|note)>).)*deprecated(?:(?!</(?:warning|caution|note)>).)*\b' . \preg_quote($since, '~') . '\b';
 
-        return \preg_match('~' . $entity . '|' . $text . '~is', $page->content) === 1;
+        return \preg_match('~' . $entity . '|' . $text . '~is', $this->withoutComments($page)) === 1;
     }
 
     private function findOtherVersion(Page $page, string $since): ?string
     {
-        \preg_match_all('/&warn\.deprecated\.(?:function|alias)-(\d+-\d+)-0\b/', $page->content, $matches);
+        $content = $this->withoutComments($page);
+        \preg_match_all('/&warn\.deprecated\.(?:function|alias)-(\d+-\d+)-0\b/', $content, $matches);
         $versions = \str_replace('-', '.', $matches[1]);
 
+        // the same in the words of the page, but not e.g. "Passing null is deprecated"
+        \preg_match_all('~<(warning|caution|note)\b.*?</\1>~s', $content, $matches);
+        foreach ($matches[0] as $text) {
+            if (\preg_match('/\bthis (?:function|method|alias)\b[^.]*?\bdeprecated (?:as of|since|in) PHP (\d+\.\d+)/i', $this->toText($text), $match) === 1) {
+                $versions[] = $match[1];
+            }
+        }
+        foreach (Changelog::of($page)->rows() as $version => $texts) {
+            if (\preg_grep('/\bthis (?:function|method|alias) (?:has been|is|was)(?: now)? deprecated\b/i', \array_map($this->toText(...), $texts)) !== []) {
+                $versions[] = (string) \preg_replace('/\.\d+$/D', '', $version);
+            }
+        }
+
         return $versions === [] || \in_array($since, $versions, true) ? null : $versions[0];
+    }
+
+    private function withoutComments(Page $page): string
+    {
+        return (string) \preg_replace('/<!--.*?-->/s', '', $page->content);
+    }
+
+    private function toText(string $xml): string
+    {
+        return (string) \preg_replace('/\s+/', ' ', \strip_tags($xml));
     }
 
     private function createWarning(Page $page, string $since): ?Edit

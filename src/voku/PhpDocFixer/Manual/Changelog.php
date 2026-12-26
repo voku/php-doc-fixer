@@ -69,6 +69,19 @@ final class Changelog
     }
 
     /**
+     * @return array<string, non-empty-array<int, string>> The XML of the rows by the version, without snippets.
+     */
+    public function rows(): array
+    {
+        $rows = [];
+        foreach ($this->rows as $row) {
+            $rows[$row['version']][] = $row['xml'];
+        }
+
+        return $rows;
+    }
+
+    /**
      * False if a row is a snippet that nobody knows, then its version is unknown too.
      */
     public function isReadable(): bool
