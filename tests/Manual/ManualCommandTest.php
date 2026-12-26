@@ -8,6 +8,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use voku\PhpDocFixer\CliCommand\ManualCommand;
 use voku\PhpDocFixer\Manual\ManualFixer;
+use voku\PhpDocFixer\Manual\Rule\DeprecationRule;
+use voku\PhpDocFixer\Manual\Rule\PatchRule;
 
 /**
  * @internal
@@ -21,6 +23,8 @@ final class ManualCommandTest extends ManualTestCase
     private const SECTION = "<refsect1 role=\"returnvalues\"><para>&return.success;</para></refsect1>\n";
 
     private const FIXED_SECTION = "<refsect1 role=\"returnvalues\"><simpara>&return.void;</simpara></refsect1>\n";
+
+    private const OLD = "<refentry>\n <refnamediv/>\n <refsect1 role=\"description\">\n  <methodsynopsis><type>void</type><methodname>demo_old</methodname></methodsynopsis>\n </refsect1>\n</refentry>\n";
 
     private string $manual;
 
@@ -81,6 +85,45 @@ final class ManualCommandTest extends ManualTestCase
         static::assertStringContainsString('"<refentry>" is not closed in reference/demo/broken.xml:1', $tester->getDisplay());
         static::assertStringContainsString("## Not checked (1)\n\n- \"<refentry>\" is not closed in reference/demo/broken.xml:1\n", (string) \file_get_contents($report));
         static::assertSame(static::page(self::CORRECT, self::FIXED_SECTION), $this->read());
+    }
+
+    public function testNewFilesAndSharedTextsOfAPatch(): void
+    {
+        $patches = $this->createDirectory();
+        $text = "<entities>\n<entity name=\"ext.demo.gone\">\n <row>\n  <entry>8.6.0</entry>\n  <entry>\n   This function has been deprecated.\n   Use <function>demo_types</function> instead.\n  </entry>\n </row>\n</entity>\n</entities>\n";
+        \file_put_contents($patches . '/deprecations.diff', "Title\n\n--- /dev/null\n+++ b/reference/demo/entities.ent\n@@ -0,0 +1 @@\n+" . \str_replace("\n", "\n+", \rtrim($text)) . "\n--- /dev/null\n+++ b/reference/demo/new.xml\n@@ -0,0 +1 @@\n+<refentry/>\n--- /dev/null\n+++ b/reference/missing/new.xml\n@@ -0,0 +1 @@\n+<refentry/>\n");
+        \file_put_contents($this->manual . '/language-snippets.ent', "<!ENTITY warn.deprecated.function-8-6-0 'x'>\n");
+        \mkdir($this->manual . '/reference/other');
+        \file_put_contents($this->manual . '/reference/other/other.xml', self::OLD);
+        $fixer = fn (): ManualFixer => new ManualFixer(static::sources(), [], [new PatchRule($patches), new DeprecationRule()]);
+
+        // the text is for another extension, so nobody needs it
+        [$fixed] = $fixer()->processPath($this->manual, $this->manual . '/reference/other', true);
+        static::assertSame(['reference/other/other.xml'], \array_column($fixed, 'file'));
+        static::assertFileDoesNotExist($this->manual . '/reference/demo/entities.ent');
+
+        \file_put_contents($this->manual . '/reference/demo/demo.xml', self::OLD);
+        foreach ([false, true] as $write) {
+            [$fixed] = $fixer()->processPath($this->manual, $this->manual, $write);
+            static::assertSame(['reference/demo/demo.xml', 'reference/demo/new.xml', 'reference/demo/entities.ent'], \array_column($fixed, 'file'));
+            static::assertSame($write, \is_file($this->manual . '/reference/demo/new.xml'));
+        }
+        static::assertStringContainsString("\n     &ext.demo.gone;\n", $this->read());
+        static::assertDirectoryDoesNotExist($this->manual . '/reference/missing');
+        static::assertSame($text, \file_get_contents($this->manual . '/reference/demo/entities.ent'));
+        static::assertSame([[], []], $fixer()->processPath($this->manual, $this->manual, true));
+    }
+
+    public function testPatchIsAppliedBeforeTheRules(): void
+    {
+        $patches = $this->createDirectory();
+        \file_put_contents($patches . '/demo.diff', "Title\n\n--- a/reference/demo/demo.xml\n+++ b/reference/demo/demo.xml\n@@ -1,2 +1,3 @@\n <refentry>\n+ <refsect1 role=\"changelog\"><tbody><row><entry>8.6.0</entry><entry>Deprecated.</entry></row></tbody></refsect1>\n  <refnamediv/>\n");
+        \file_put_contents($this->manual . '/reference/demo/demo.xml', self::OLD);
+        (new ManualFixer(static::sources(), [], [new PatchRule($patches), new DeprecationRule()], ['warn.deprecated.function-8-6-0' => 'x']))
+            ->processPath($this->manual, $this->manual, true);
+
+        static::assertSame(1, \substr_count($this->read(), 'role="changelog"'));
+        static::assertStringContainsString('&warn.deprecated.function-8-6-0;', $this->read());
     }
 
     public function testPageThatCanNotBeRead(): void

@@ -90,7 +90,26 @@ final class Page
     }
 
     /**
-     * Replaces the entities that are defined in "language-snippets.ent" with their text, all others stay.
+     * @return string|null The name of the snippet that has exactly this text, because a text that is on many pages is only
+     *                     written once.
+     */
+    public function findSnippet(string $xml): ?string
+    {
+        $normalize = static fn (string $text): string => (string) \preg_replace('/ xmlns="[^"]*"|\s+/', '', $text);
+        $extension = \explode('/', $this->file)[1] ?? '';
+        $xml = $normalize($xml);
+        foreach ($this->snippets as $name => $text) {
+            $isForThisPage = !\str_starts_with($name, 'ext.') || \str_starts_with($name, 'ext.' . $extension . '.');
+            if ($isForThisPage && $normalize($text) === $xml) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Replaces the entities of the snippets with their text, all others stay.
      */
     public function expandSnippets(string $xml): string
     {

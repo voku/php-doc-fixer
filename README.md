@@ -81,6 +81,8 @@ A patch is a normal diff of `doc-en` with a description in the first line, and t
 (echo 'exceptions of the Phar extension'; echo; git -C ../doc-en diff) > resources/patches/phar-exceptions.diff
 ```
 
+A patch can also create a file in an existing directory (`git add -N` shows it in the diff), and it can add a text that many pages share to `language-snippets.ent` or `reference/<extension>/entities.ent`. The rules use such a text instead of writing the same one again, and it is only added if a page needs it. Patches are applied before the rules.
+
 It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. If the same lines are on the page more than once, use more context, e.g. `git diff -U5`. Delete a patch as soon as it is merged in `php/doc-en`.
 
 ### supported checks and sources

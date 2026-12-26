@@ -191,12 +191,7 @@ final class ChangelogRule implements Rule
             $edits[] = new Edit($offset, \strlen('&return.success;'), '&return.true.always;');
         }
 
-        $snippet = 'return.type.true.' . \str_replace('.', '', $version);
-        $entry = $changelog->insert(
-            $version . '.0',
-            ['The return type is &true; now; previously, it was <type>bool</type>.'],
-            $page->hasSnippet($snippet) ? $snippet : null
-        );
+        $entry = $changelog->insert($version . '.0', ['The return type is &true; now; previously, it was <type>bool</type>.']);
 
         return $entry === null ? [] : [...$edits, $entry];
     }

@@ -21,6 +21,8 @@ final class ChangelogTest extends ManualTestCase
         'demo.changelog.object'          => '<row><entry>8.4.0</entry><entry>&nested;</entry></row>',
         'demo.changelog.new'             => '<row><entry>8.6.0</entry><entry>&nested;</entry></row>',
         'nested'                         => 'Another text.',
+        'ext.other.changelog.new'        => '<row><entry>8.5.0</entry><entry>New.</entry></row>',
+        'new'                            => "<row xmlns=\"http://docbook.org/ns/docbook\">\n <entry>8.5.0</entry>\n <entry>New.</entry>\n</row>",
     ];
 
     private const WARNING = "\n\n <refsynopsisdiv>\n  &warn.deprecated.%s-8-6-0;\n </refsynopsisdiv>";
@@ -114,8 +116,8 @@ final class ChangelogTest extends ManualTestCase
             $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS)
         );
         static::assertSame(
-            self::createPage($synopsis, $values . self::createChangelog("     &return.type.true.86;\n     &demo.changelog.object;\n")),
-            $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS + ['return.type.true.86' => $row])
+            self::createPage($synopsis, $values . self::createChangelog("     &ext.demo.true;\n     &demo.changelog.object;\n")),
+            $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS + ['ext.other.true' => $row, 'ext.demo.true' => $row])
         );
     }
 
@@ -167,7 +169,7 @@ final class ChangelogTest extends ManualTestCase
     public function testPlaceOfTheNewEntry(string $rows, ?string $expected): void
     {
         $page = new Page('demo.xml', '<refsect1 role="changelog"><tbody>' . $rows . '</tbody></refsect1>', self::SNIPPETS);
-        $edit = Changelog::of($page)->insert('8.5.0', [], 'new');
+        $edit = Changelog::of($page)->insert('8.5.0', ['New.']);
 
         static::assertSame($expected, $edit === null ? null : \substr($page->apply([$edit])[0], \strlen('<refsect1 role="changelog"><tbody>'), -\strlen('</tbody></refsect1>')));
     }
@@ -199,8 +201,10 @@ final class ChangelogTest extends ManualTestCase
         static::assertSame([], Snippets::read($directory));
 
         \file_put_contents($directory . '/' . Snippets::FILE, "<!-- <!ENTITY old 'x'> -->\n<!ENTITY one '<row\n role=\"a\">&two;</row>'>\n<!ENTITY two \"it's\">\n<!ENTITY none ''>\n");
+        \mkdir($directory . '/reference/demo', 0700, true);
+        \file_put_contents($directory . '/reference/demo/' . Snippets::FILE_OF_EXTENSION, "<entities>\n<!-- <entity name=\"ext.demo.old\">x</entity> -->\n<entity name=\"ext.demo.new\">\n <simpara>\n  Text.\n </simpara>\n</entity>\n</entities>\n");
         $snippets = Snippets::read($directory);
-        static::assertSame(['one' => "<row\n role=\"a\">&two;</row>", 'two' => "it's", 'none' => ''], $snippets);
+        static::assertSame(['one' => "<row\n role=\"a\">&two;</row>", 'two' => "it's", 'none' => '', 'ext.demo.new' => "<simpara>\n  Text.\n </simpara>"], $snippets);
 
         $page = new Page('demo.xml', '', $snippets);
         static::assertSame("<row\n role=\"a\">it's</row> &other;", $page->expandSnippets('&one; &other;'));

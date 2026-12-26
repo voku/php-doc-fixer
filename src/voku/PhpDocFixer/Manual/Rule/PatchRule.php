@@ -29,6 +29,11 @@ final class PatchRule implements Rule
      */
     private array $hunks = [];
 
+    /**
+     * @var array<string, true> The files that a patch creates.
+     */
+    private array $newFiles = [];
+
     public function __construct(string $directory = self::DIRECTORY)
     {
         foreach (self::findPatches($directory) as $topic => $file) {
@@ -44,6 +49,24 @@ final class PatchRule implements Rule
             static fn (string $file): string => \rtrim((string) \strtok((string) \file_get_contents($file), "\n")),
             self::findPatches(self::DIRECTORY)
         );
+    }
+
+    /**
+     * @param array<int, string> $topics An empty list means all topics.
+     *
+     * @return array<int, string> The files that are changed or created, relative to the directory of the manual.
+     */
+    public function findFiles(array $topics): array
+    {
+        return \array_keys(\array_filter(
+            $this->hunks,
+            static fn (array $hunks): bool => $topics === [] || \array_intersect(\array_keys($hunks), $topics) !== []
+        ));
+    }
+
+    public function isNewFile(string $file): bool
+    {
+        return isset($this->newFiles[$file]);
     }
 
     public function check(Page $page, PhpSources $sources): array
@@ -172,9 +195,17 @@ final class PatchRule implements Rule
     {
         $hunks = [];
         $page = null;
+        $isNew = false;
         foreach (\explode("\n", $diff) as $line) {
-            if (\str_starts_with($line, '+++ b/')) {
+            if ($line === '--- /dev/null') {
+                $page = null;
+                $isNew = true;
+            } elseif (\str_starts_with($line, '+++ b/')) {
                 $page = \substr($line, 6);
+                if ($isNew) {
+                    $this->newFiles[$page] = true;
+                }
+                $isNew = false;
             } elseif ($page !== null && \str_starts_with($line, '@@ ')) {
                 $hunks[$page][] = [];
             } elseif (\str_starts_with($line, 'diff ') || \str_starts_with($line, '--- a/')) {

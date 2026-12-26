@@ -86,13 +86,12 @@ final class Changelog
      * Adds the row at its place, the newest version is the first one. The section is created if the page has none.
      *
      * @param array<int, string> $description The lines of the description.
-     * @param string|null        $snippet     The name of a snippet that has the whole row.
      *
      * @return Edit|null Null if there is no obvious place for it.
      */
-    public function insert(string $version, array $description, ?string $snippet = null): ?Edit
+    public function insert(string $version, array $description): ?Edit
     {
-        $lines = $snippet !== null ? ['&' . $snippet . ';'] : [
+        $lines = [
             '<row>',
             ' <entry>' . $version . '</entry>',
             ' <entry>',
@@ -100,6 +99,10 @@ final class Changelog
             ' </entry>',
             '</row>',
         ];
+        $snippet = $this->page->findSnippet(\implode('', $lines));
+        if ($snippet !== null) {
+            $lines = ['&' . $snippet . ';'];
+        }
 
         if ($this->rows === []) {
             return $this->section === null ? $this->createSection($lines) : null;
