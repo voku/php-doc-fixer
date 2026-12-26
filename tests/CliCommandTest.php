@@ -334,6 +334,18 @@ final class CliCommandTest extends \PHPUnit\Framework\TestCase
         static::assertStringContainsString('mb_strpos', $commandTester->getDisplay());
     }
 
+    public function testStaticAnalysisCommandIgnoresReturnTypesTheStubDoesNotDeclare(): void
+    {
+        $commandTester = new CommandTester(new StaticAnalysisFixerCommand());
+        $exitCode = $commandTester->execute([
+            'path' => __DIR__ . '/fixtures/functionMap-undeclared-return-type.php',
+            '--stubs-path' => __DIR__ . '/fixtures/stubs/runtime-symbols',
+        ]);
+
+        static::assertSame(Command::SUCCESS, $exitCode);
+        static::assertStringContainsString('0 errors found', $commandTester->getDisplay());
+    }
+
     public function testStaticAnalysisCommandIgnoresReferenceParamNameMismatch(): void
     {
         $commandTester = new CommandTester(new StaticAnalysisFixerCommand());

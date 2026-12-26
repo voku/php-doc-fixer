@@ -42,3 +42,22 @@ abstract class RuntimeSymbolsAbstract implements RuntimeSymbolsInterface
 class RuntimeSymbolsChild extends RuntimeSymbolsAbstract
 {
 }
+
+class RuntimeSymbolsGrandparent
+{
+    public function mixedCase(): object
+    {
+    }
+}
+
+class RuntimeSymbolsOverride extends RuntimeSymbolsGrandparent
+{
+    // method names are case-insensitive, so this overrides "mixedCase()"
+    public function MIXEDCase(): stdClass
+    {
+    }
+}
+
+class RuntimeSymbolsOverrideChild extends RuntimeSymbolsOverride
+{
+}

@@ -125,6 +125,15 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         );
     }
 
+    public static function testPhpStubsReaderResolvesOverriddenMethodsCaseInsensitive(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(['return' => 'stdClass'], $PhpStubsInfo['RuntimeSymbolsOverrideChild::MIXEDCase']);
+        static::assertArrayNotHasKey('RuntimeSymbolsOverrideChild::mixedCase', $PhpStubsInfo);
+    }
+
     public static function testPhpStubsReaderUsesTheNewestLanguageLevelType(): void
     {
         $PhpStubsPath = __DIR__ . '/fixtures/stubs/language-level-types/';

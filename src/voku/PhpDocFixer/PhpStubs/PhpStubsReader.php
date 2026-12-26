@@ -97,18 +97,24 @@ final class PhpStubsReader
     private function findMethods(PHPClass $class, ParserContainer $phpCode): array
     {
         $methods = $class->methods;
+        $parents = [];
 
-        $visited = [];
-        $parentClass = $class;
+        $visited = [$class->name => true];
+        $parentClass = $phpCode->getClass((string) $class->parentClass);
         while ($parentClass !== null && !isset($visited[$parentClass->name])) {
             $visited[$parentClass->name] = true;
-            $methods += $parentClass->methods;
+            $parents[] = $parentClass;
             $parentClass = $phpCode->getClass((string) $parentClass->parentClass);
         }
 
         // this already includes the interfaces of the parent classes
         foreach ($class->interfaces as $interfaceName) {
-            $methods += $phpCode->getInterface($interfaceName)->methods ?? [];
+            $parents[] = $phpCode->getInterface($interfaceName);
+        }
+
+        foreach (\array_filter($parents) as $parent) {
+            // method names are case-insensitive
+            $methods += \array_diff_ukey($parent->methods, $methods, 'strcasecmp');
         }
 
         return $methods;
