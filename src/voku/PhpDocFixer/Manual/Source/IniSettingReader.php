@@ -20,7 +20,7 @@ final class IniSettingReader
     }
 
     /**
-     * @return array<string, IniSetting> Without settings that are registered more than once with different flags.
+     * @return array<string, IniSetting|false> False if it is registered more than once with different flags.
      */
     public function read(): array
     {
@@ -45,6 +45,8 @@ final class IniSettingReader
         $settings = [];
         foreach ($entries as $name => $handlersByChangeable) {
             if (\count($handlersByChangeable) !== 1) {
+                $settings[$name] = false;
+
                 continue;
             }
 

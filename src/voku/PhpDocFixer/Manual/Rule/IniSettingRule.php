@@ -43,6 +43,7 @@ final class IniSettingRule implements Rule
                 continue;
             }
 
+            $offset = $page->findText($entries[2], $match[1]);
             $dependsOnStage = \array_filter($settings, static fn (IniSetting $setting): bool => $setting->dependsOnStage) !== [];
             $findings[] = new Finding(
                 self::TOPIC,
@@ -51,12 +52,8 @@ final class IniSettingRule implements Rule
                 $name,
                 'the flag in the source is ' . \implode(' or ', $changeable) . ', not ' . $match[1]
                     . ($dependsOnStage ? ', but the handler has its own check' : ''),
-                \count($changeable) === 1 && !$dependsOnStage ? [
-                    new Edit(
-                        $entries[2]->innerStart + (int) \strpos($page->inner($entries[2]), $match[1]),
-                        \strlen($match[1]),
-                        $changeable[\array_key_first($changeable)]
-                    ),
+                \count($changeable) === 1 && !$dependsOnStage && $offset !== null ? [
+                    new Edit($offset, \strlen($match[1]), $changeable[\array_key_first($changeable)]),
                 ] : []
             );
         }

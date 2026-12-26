@@ -38,7 +38,7 @@ final class SignatureReader
     }
 
     /**
-     * @return array<string, Signature> Keyed by the lower-case name.
+     * @return array<string, Signature|false> Keyed by the lower-case name, false if it is declared more than once.
      */
     public function read(): array
     {
@@ -48,25 +48,27 @@ final class SignatureReader
 
         $signatures = [];
         foreach ($phpCode->getFunctions() as $function) {
-            $signatures[\strtolower($function->name)] = $this->createSignature($function->name, $function, null);
+            $signatures[\strtolower($function->name)] = $this->createSignature($function->name, $function->name, $function, null);
         }
 
         foreach ($phpCode->getClasses() as $class) {
             foreach ($stubs->findMethods($class, $phpCode) as $method) {
                 $name = $class->name . '::' . $method->name;
-                $isInherited = !isset($class->methods[$method->name]);
-                $signatures[\strtolower($name)] = $this->createSignature($name, $method, $isInherited ? null : $this->findModifiers($method));
+                $declaredName = \ltrim((string) $method->parentName, '\\') . '::' . $method->name;
+                $signatures[\strtolower($name)] = isset($ambiguous[\strtolower($declaredName)])
+                    ? false
+                    : $this->createSignature($name, $declaredName, $method, $name === $declaredName ? $this->findModifiers($method) : null);
             }
         }
 
         foreach ($phpCode->getInterfaces() as $interface) {
             foreach ($interface->methods as $method) {
                 $name = $interface->name . '::' . $method->name;
-                $signatures[\strtolower($name)] = $this->createSignature($name, $method, null);
+                $signatures[\strtolower($name)] = $this->createSignature($name, $name, $method, null);
             }
         }
 
-        return \array_diff_key($signatures, $ambiguous);
+        return \array_replace($signatures, \array_fill_keys(\array_keys(\array_intersect_key($signatures, $ambiguous)), false));
     }
 
     /**
@@ -114,13 +116,14 @@ final class SignatureReader
     }
 
     /**
+     * @param string                  $declaredName The same as the name, or the method of the parent that is inherited.
      * @param array<int, string>|null $modifiers
      */
-    private function createSignature(string $name, PHPFunction $function, ?array $modifiers): Signature
+    private function createSignature(string $name, string $declaredName, PHPFunction $function, ?array $modifiers): Signature
     {
         $parameters = [];
         foreach ($function->parameters as $parameter) {
-            $parameters[$parameter->name] = $this->createParameter($name, $parameter);
+            $parameters[$parameter->name] = $this->createParameter($declaredName, $parameter);
         }
 
         return new Signature(
@@ -129,7 +132,7 @@ final class SignatureReader
             $function->returnType !== null,
             $parameters,
             $modifiers,
-            $this->aliases[\strtolower($name)] ?? $name
+            $this->aliases[\strtolower($declaredName)] ?? $declaredName
         );
     }
 

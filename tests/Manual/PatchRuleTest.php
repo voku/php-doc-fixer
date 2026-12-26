@@ -80,6 +80,16 @@ E;
         static::assertSame(['? 1 demo.xml: the page was changed, so the patch does not apply any more'], static::check($this->createRule(), $page));
     }
 
+    public function testAmbiguousBecauseOfEqualLines(): void
+    {
+        $directory = $this->createDirectory();
+        \file_put_contents($directory . '/demo.diff', "Title\n\n--- a/reference/demo/demo.xml\n+++ b/reference/demo/demo.xml\n@@ -1,2 +1,2 @@\n-one\n one\n+two\n");
+        $rule = new PatchRule($directory);
+
+        static::assertSame(['2 demo.xml: patch with 1 change(s)'], static::check($rule, "one\none\n"));
+        static::assertSame(['? 1 demo.xml: the page was changed, so the patch does not apply any more'], static::check($rule, "one\none\none\n"));
+    }
+
     public function testOtherPage(): void
     {
         static::assertSame([], static::check($this->createRule(), self::PAGE, 'reference/other/demo/demo.xml'));

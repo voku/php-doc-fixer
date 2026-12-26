@@ -57,6 +57,29 @@ final class RulesTest extends ManualTestCase
 
         $options = '<refsect1 role="parameters"><variablelist><varlistentry><term>options</term><listitem><variablelist><varlistentry><term><parameter>key</parameter></term><listitem><para>Not <parameter>key</parameter>.</para></listitem></varlistentry></variablelist></listitem></varlistentry></variablelist></refsect1>';
         yield 'the key of an array' => [$options, $options, []];
+
+        yield 'the same text in a comment' => [
+            '<refsect1 role="notes"><simpara><parameter><!--length-->length</parameter></simpara></refsect1>',
+            '<refsect1 role="notes"><simpara><parameter><!--length-->max_length</parameter></simpara></refsect1>',
+            ['7 demo_renamed() $length: the parameter is called $max_length'],
+        ];
+
+        $split = '<refsect1 role="notes"><para><parameter>len<!-- -->gth</parameter></para></refsect1>';
+        yield 'a comment in the name' => [$split, $split, ['? 7 demo_renamed() $length: the parameter is called $max_length']];
+    }
+
+    public function testParameterNameWithOutdatedSynopsis(): void
+    {
+        $page = static::page(\str_replace('max_length', 'maxLength', self::RENAMED), '<refsect1 role="notes"><para><parameter>length</parameter></para></refsect1>');
+
+        static::assertSame(['? 7 demo_renamed(): there is no parameter $length'], static::check(new ParameterNameRule(), $page));
+    }
+
+    public function testParameterNameWithoutFunction(): void
+    {
+        $callback = '<refentry><refsect1><variablelist><varlistentry><listitem><methodsynopsis><type>int</type><methodname>callback</methodname><methodparam><type>int</type><parameter>a</parameter></methodparam></methodsynopsis></listitem></varlistentry></variablelist><para><parameter>b</parameter></para></refsect1></refentry>';
+
+        static::assertSame([], static::check(new ParameterNameRule(), $callback));
     }
 
     /**
@@ -64,7 +87,7 @@ final class RulesTest extends ManualTestCase
      */
     public function testReturnValue(string $function, string $text, string $expected, ?string $finding): void
     {
-        $types = ['demo_nothing' => 'void', 'demo_changed' => 'true', 'demo_types' => 'int', 'demo_renamed' => 'string'];
+        $types = ['demo_nothing' => 'void', 'demo_changed' => 'true', 'demo_types' => 'int', 'demo_renamed' => 'string', 'demo_documented' => 'true'];
         $synopsis = '<type>' . $types[$function] . '</type><methodname>' . $function . '</methodname>';
         $section = " <refsect1 role=\"returnvalues\">\n  &reftitle.returnvalues;\n  %s\n </refsect1>\n";
 
@@ -82,6 +105,8 @@ final class RulesTest extends ManualTestCase
         yield 'not void' => ['demo_types', '<para>&return.void;</para>', '<para>&return.void;</para>', '? 7 demo_types(): the function returns false|int'];
         yield 'never false' => ['demo_renamed', '<para>The text&return.falseforfailure;.</para>', '<para>The text&return.falseforfailure;.</para>', '? 7 demo_renamed(): the function never returns false, but string'];
         yield 'can be false' => ['demo_types', '<para>The number&return.falseforfailure;.</para>', '<para>The number&return.falseforfailure;.</para>', null];
+        yield 'the same text in a comment' => ['demo_nothing', '<!-- &return.success; --><simpara>&return.success;</simpara>', '<!-- &return.success; --><simpara>&return.void;</simpara>', '7 demo_nothing(): the function returns nothing'];
+        yield 'another type in the PHPDoc of the old version' => ['demo_documented', '<para>&return.success;</para>', '<para>&return.success;</para>', null];
         yield 'another type in the old version' => ['demo_changed', '<para>&return.success;</para>', '<para>&return.success;</para>', null];
     }
 
@@ -92,12 +117,15 @@ final class RulesTest extends ManualTestCase
             . \sprintf($row, 'demo.perdir', 'INI_PERDIR')
             . \sprintf($row, 'demo.stage', 'INI_SYSTEM')
             . \sprintf($row, 'demo.twice', 'INI_PERDIR')
-            . \sprintf($row, 'demo.unknown', 'INI_USER');
+            . \sprintf($row, 'demo.unknown', 'INI_USER')
+            . \sprintf($row, 'demo.once', 'INI_ALL')
+            . \sprintf($row, 'demo.all', 'INI_<!--x-->SYSTEM');
 
         static::assertSame(
             [
                 '1 demo.all: the flag in the source is INI_ALL, not INI_SYSTEM',
                 '? 3 demo.stage: the flag in the source is INI_ALL, not INI_SYSTEM, but the handler has its own check',
+                '? 7 demo.all: the flag in the source is INI_ALL, not INI_SYSTEM',
             ],
             static::check(new IniSettingRule(), $table)
         );
@@ -171,7 +199,12 @@ final class RulesTest extends ManualTestCase
             $this->fix(new ExampleRule(), $xml)
         );
 
-        static::assertSame([], static::check(new ExampleRule(), \str_replace('outputs;', 'outputs.7;', $xml)));
+        $old = \str_replace('outputs;', 'outputs.7;', $xml);
+        static::assertSame([], static::check(new ExampleRule(), $old));
+        static::assertSame(
+            ['6 output: PHP 8 has another text for "Undefined offset: 2"'],
+            static::check(new ExampleRule(), $old . \str_replace('&example.outputs;', '', $xml))
+        );
         static::assertSame(
             ['? 1 output: PHP 8 has another text for "expects parameter 1 to be"'],
             static::check(new ExampleRule(), '<screen>Warning: demo() expects parameter 1 to be array, null given</screen>')

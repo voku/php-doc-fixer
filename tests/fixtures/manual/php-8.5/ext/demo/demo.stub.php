@@ -35,6 +35,17 @@ namespace {
 #else
     function demo_twice(string $a): int {}
 #endif
+
+#if defined(DEMO)
+    function demo_once(int $a): int {}
+#else
+    function demo_once(string $a): string {}
+#endif
+
+    /** @return bool */
+    function demo_documented() {}
+
+    function demo_both(Iterator&Countable $both): void {}
 }
 
 namespace Demo {
@@ -43,6 +54,15 @@ namespace Demo {
         abstract public function area(): float {}
 
         public static function create(string $name): static {}
+
+        /** @prefer-ref $factor */
+        public function scale(mixed $factor): void {}
+
+#if defined(DEMO)
+        public function twice(): int {}
+#else
+        public function twice(): string {}
+#endif
     }
 
     class Circle extends Shape

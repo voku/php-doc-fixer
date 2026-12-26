@@ -31,6 +31,7 @@ final class PhpSourcesTest extends ManualTestCase
 
         [, $inherited] = static::sources()->findSignatures('Demo\Circle::create');
         static::assertNull($inherited->modifiers);
+        static::assertSame('Demo\Circle::create', $inherited->name);
     }
 
     public function testAliasUsesTheCodeOfTheOtherFunction(): void
@@ -38,6 +39,25 @@ final class PhpSourcesTest extends ManualTestCase
         static::assertStringContainsString('RETURN_FALSE', (string) static::sources()->newest()->findCode('demo_alias'));
         static::assertStringContainsString('RETURN_DOUBLE', (string) static::sources()->newest()->findCode('Demo\Circle::area'));
         static::assertNull(static::sources()->newest()->findCode('demo_unknown'));
+        // inherited
+        static::assertStringContainsString('RETURN_NULL', (string) static::sources()->newest()->findCode('Demo\Circle::create'));
+    }
+
+    public function testAmbiguousInOneVersion(): void
+    {
+        [$old, $new] = static::sources()->sources;
+
+        static::assertFalse($old->findSignature('demo_once'));
+        static::assertSame(['string'], $new->findSignature('demo_once')->returnTypes ?? null);
+        static::assertSame([], static::sources()->findSignatures('demo_once'));
+        static::assertFalse($new->findSignature('Demo\Circle::twice'));
+
+        static::assertFalse($old->findIniSetting('demo.once'));
+        static::assertSame('INI_SYSTEM', $new->findIniSetting('demo.once')->changeable ?? null);
+        static::assertSame([], static::sources()->findIniSettings('demo.once'));
+
+        static::assertNull($new->findSignature('demo_unknown'));
+        static::assertNull($new->findIniSetting('demo.unknown'));
     }
 
     public function testNewestReleaseBranchesOfGitCloneAreAdded(): void
@@ -55,10 +75,12 @@ final class PhpSourcesTest extends ManualTestCase
 
         $sources = PhpSources::fromPaths([$directory]);
         static::assertSame(['8.2', '8.3', '8.4', '8.5', '8.6'], $sources->labels());
-        static::assertSame(['v8_2'], $sources->sources[0]->findSignature('demo')?->returnTypes);
-        static::assertSame('INI_ALL', $sources->sources[0]->findIniSetting('demo.8.2')?->changeable);
+        static::assertSame(['v8_2'], $sources->sources[0]->findSignature('demo')->returnTypes ?? null);
+        static::assertSame('INI_ALL', $sources->sources[0]->findIniSetting('demo.8.2')->changeable ?? null);
 
-        static::assertSame(['8.4'], PhpSources::fromPaths([$directory . '@PHP-8.4'])->labels());
+        $exported = PhpSources::fromPaths([$directory . '@PHP-8.4']);
+        static::assertSame(['8.4'], $exported->labels());
+        static::assertStringContainsString('RETURN_NULL', (string) $exported->newest()->findCode('demo'));
         static::assertSame(['8.1', '8.6'], PhpSources::fromPaths([$directory, $directory . '@PHP-8.1'])->labels());
     }
 
@@ -75,6 +97,7 @@ final class PhpSourcesTest extends ManualTestCase
         @\mkdir($directory . '/main');
         \file_put_contents($directory . '/main/php_version.h', '#define PHP_VERSION "' . $version . ".0\"\n");
         \file_put_contents($directory . '/main/main.c', "PHP_INI_BEGIN()\n\tPHP_INI_ENTRY(\"demo." . $version . "\", NULL, PHP_INI_ALL, NULL)\nPHP_INI_END()\n");
+        \file_put_contents($directory . '/main/demo.c', "PHP_FUNCTION(demo)\n{\n\tRETURN_NULL();\n}\n");
         \file_put_contents($directory . '/main/demo.stub.php', "<?php\nfunction demo(): v" . \str_replace('.', '_', $version) . " {}\n");
     }
 

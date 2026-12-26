@@ -51,7 +51,7 @@ final class SynopsisRule implements Rule
             \array_push(
                 $findings,
                 ...($isVariant ? [] : $this->checkReturnType($page, $synopsis, $signatures)),
-                ...$this->checkParameters($page, $synopsis, $signatures, $isVariant),
+                ...$this->checkParameters($page, $synopsis, $signatures, $isVariant, $sources),
                 ...($isVariant ? [] : $this->checkModifiers($page, $synopsis, $signatures))
             );
         }
@@ -127,7 +127,9 @@ final class SynopsisRule implements Rule
         $isUnambiguous = \count($normalizedExpected) === 1
             && $missing !== []
             && ($isNative || $superfluous === [])
-            && !\in_array('static', $superfluous, true);
+            && !\in_array('static', $superfluous, true)
+            // an intersection type needs other elements
+            && !\str_contains(\implode('', $newest), '&');
 
         return [
             new Finding(
@@ -187,7 +189,7 @@ final class SynopsisRule implements Rule
      *
      * @return array<int, Finding>
      */
-    private function checkParameters(Page $page, Synopsis $synopsis, array $signatures, bool $isVariant): array
+    private function checkParameters(Page $page, Synopsis $synopsis, array $signatures, bool $isVariant, PhpSources $sources): array
     {
         $findings = [];
         $hasSameNames = !$isVariant && !\in_array(true, \array_map(static fn (Signature $signature): bool => $signature->isVariadic(), $signatures), true);
@@ -214,7 +216,7 @@ final class SynopsisRule implements Rule
                     $line,
                     $subject,
                     'the name is $' . $newName,
-                    $this->rename($page, (string) $name, $newName)
+                    $this->rename($page, $synopsis, (string) $name, $newName, $sources)
                 );
             }
 
@@ -292,13 +294,32 @@ final class SynopsisRule implements Rule
     }
 
     /**
+     * Changes the synopsis and all references to it.
+     *
      * @return array<int, Edit>
      */
-    private function rename(Page $page, string $name, string $newName): array
+    private function rename(Page $page, Synopsis $synopsis, string $name, string $newName, PhpSources $sources): array
     {
+        // then nobody knows which function the text is about
+        $isShared = false;
+        foreach (Synopsis::findAll($page) as $other) {
+            if ($other->element !== $synopsis->element && isset($other->parameters[$name])) {
+                $signatures = $sources->findSignatures($other->name);
+                $isShared = $isShared || $signatures === [] || isset($signatures[0]->parameters[$name]);
+            }
+        }
+
         $edits = [];
         foreach ($page->findAll('parameter') as $parameter) {
-            if ($parameter->children === [] && $page->text($parameter) === $name) {
+            if ($parameter->children !== [] || $page->text($parameter) !== $name) {
+                continue;
+            }
+
+            $methodParameter = $parameter->closest('methodparam');
+            $isReference = $methodParameter === null
+                ? !$isShared && !ParameterNameRule::isAboutSomethingElse($parameter)
+                : $methodParameter === $synopsis->parameters[$name];
+            if ($isReference) {
                 $edits[] = Edit::replaceInner($parameter, $newName);
             }
         }
@@ -436,7 +457,8 @@ final class SynopsisRule implements Rule
 
     private function normalizeDefault(string $default): string
     {
-        $default = (string) \preg_replace('/\s+/', '', $default);
+        // but not in a string
+        $default = (string) \preg_replace('/(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')(*SKIP)(*FAIL)|\s+/s', '', $default);
         // "0o644" and "0644", "\\Random\\IntervalBoundary::ClosedOpen" and "IntervalBoundary::ClosedOpen"
         $default = (string) \preg_replace(['/^0o(?=[0-7]+$)/i', '/^\\\\?(?:\w+\\\\)*(?=\w)/'], ['0', ''], $default);
         $default = \str_replace('\'', '"', $default);

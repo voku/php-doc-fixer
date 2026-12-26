@@ -58,6 +58,8 @@ final class ReturnValueRule implements Rule
             return [];
         }
 
+        $offset = $page->findText($section, $plain);
+
         return [
             new Finding(
                 self::TOPIC,
@@ -65,9 +67,7 @@ final class ReturnValueRule implements Rule
                 $page->line($section->start),
                 Synopsis::findAll($page)[0]->name . '()',
                 $message,
-                $newEntity === null ? [] : [
-                    new Edit($section->innerStart + (int) \strpos($page->inner($section), $plain), \strlen($plain), $newEntity),
-                ]
+                $newEntity === null || $offset === null ? [] : [new Edit($offset, \strlen($plain), $newEntity)]
             ),
         ];
     }
@@ -79,18 +79,16 @@ final class ReturnValueRule implements Rule
     {
         $types = null;
         foreach (Synopsis::findAll($page) as $synopsis) {
-            $signatures = \array_filter(
-                $sources->findSignatures($synopsis->name),
-                static fn (Signature $signature): bool => $signature->returnTypes !== [] && $signature->isNative
-            );
-            if ($signatures === []) {
+            $signatures = $sources->findSignatures($synopsis->name);
+            // PHP does not check the PHPDoc, so it can only confirm the type that another version has
+            if (\array_filter($signatures, static fn (Signature $signature): bool => $signature->isNative) === []) {
                 return null;
             }
 
             foreach ($signatures as $signature) {
                 $returnTypes = $signature->returnTypes;
                 \sort($returnTypes);
-                if ($types !== null && $types !== $returnTypes) {
+                if ($returnTypes === [] || ($types !== null && $types !== $returnTypes)) {
                     return null;
                 }
                 $types = $returnTypes;

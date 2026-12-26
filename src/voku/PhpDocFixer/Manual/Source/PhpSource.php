@@ -10,12 +10,12 @@ namespace voku\PhpDocFixer\Manual\Source;
 final class PhpSource
 {
     /**
-     * @var array<string, Signature>|null
+     * @var array<string, Signature|false>|null
      */
     private ?array $signatures = null;
 
     /**
-     * @var array<string, IniSetting>|null
+     * @var array<string, IniSetting|false>|null
      */
     private ?array $iniSettings = null;
 
@@ -36,16 +36,19 @@ final class PhpSource
     }
 
     /**
-     * @return Signature|null Null if the stubs do not have it, or if they declare it more than once.
+     * @return Signature|false|null Null if the stubs do not have it, false if they declare it more than once.
      */
-    public function findSignature(string $name): ?Signature
+    public function findSignature(string $name): Signature|false|null
     {
         $this->signatures ??= (new SignatureReader($this->path))->read();
 
         return $this->signatures[\strtolower(\ltrim($name, '\\'))] ?? null;
     }
 
-    public function findIniSetting(string $name): ?IniSetting
+    /**
+     * @return IniSetting|false|null Null if the C files do not have it, false if they register it with different flags.
+     */
+    public function findIniSetting(string $name): IniSetting|false|null
     {
         $this->iniSettings ??= (new IniSettingReader($this->path))->read();
 
@@ -59,6 +62,8 @@ final class PhpSource
     {
         $this->functions ??= new CFunctions($this->path);
 
-        return $this->functions->findCode($this->findSignature($name)?->implementation ?? $name);
+        $signature = $this->findSignature($name);
+
+        return $this->functions->findCode($signature instanceof Signature ? $signature->implementation : $name);
     }
 }

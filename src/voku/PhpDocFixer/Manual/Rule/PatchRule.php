@@ -104,13 +104,16 @@ final class PatchRule implements Rule
             $old = "\n" . $this->join($lines, '-');
             $new = "\n" . $this->join($lines, '+');
             $isDone = \str_contains($content, $new);
-            if (\substr_count($content, $old) === 1 && !($isDone && \str_contains($new, $old))) {
+            $position = \strpos($content, $old);
+            // "substr_count()" would not see that two equal lines overlap
+            $isUnique = $position !== false && !\str_contains(\substr($content, $position + 1), $old);
+            if ($isUnique && !($isDone && \str_contains($new, $old))) {
                 // only the difference, so that a rule can change the lines next to it
                 $prefix = $this->countEqualLines($old, $new);
                 $suffix = \min(\strlen($old) - $prefix, \strlen($new) - $prefix, $this->countEqualLines(\strrev($old), \strrev($new)));
 
                 return new Edit(
-                    (int) \strpos($content, $old) + $prefix - 1,
+                    $position + $prefix - 1,
                     \strlen($old) - $prefix - $suffix,
                     \substr($new, $prefix, \strlen($new) - $prefix - $suffix)
                 );

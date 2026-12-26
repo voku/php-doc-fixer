@@ -47,6 +47,28 @@ final class PageTest extends TestCase
         yield 'not opened' => ['</a>', 'Unexpected "</a>" in a.xml:1'];
     }
 
+    public function testTooMuchForTheRegularExpression(): void
+    {
+        $limit = (string) \ini_set('pcre.backtrack_limit', '1');
+
+        try {
+            $this->expectException(\UnexpectedValueException::class);
+            $this->expectExceptionMessage('Could not parse a.xml: Backtrack limit exhausted');
+
+            new Page('a.xml', '<!--' . \str_repeat('x', 1000) . '--><a/>');
+        } finally {
+            \ini_set('pcre.backtrack_limit', $limit);
+        }
+    }
+
+    public function testFindText(): void
+    {
+        $page = new Page('a.xml', '<a><!-- b > b --><c b="b">b<!-- --></c><![CDATA[b]]></a>');
+
+        static::assertSame(26, $page->findText($page->root, 'b'));
+        static::assertNull($page->findText($page->root, 'c'));
+    }
+
     public function testApplySkipsOverlappingEdits(): void
     {
         $page = new Page('a.xml', '0123456789');

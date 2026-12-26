@@ -35,7 +35,7 @@ final class PhpSources
      */
     public static function fromPaths(array $paths): self
     {
-        $sources = [];
+        $sources = $refs = [];
         foreach ($paths as $path) {
             $ref = null;
             if (!\is_dir($path) && \preg_match('/^(.+)@([^@]+)$/', $path, $match) === 1) {
@@ -46,18 +46,14 @@ final class PhpSources
                 throw new \InvalidArgumentException('The path "' . $path . '" of php-src does not exist.');
             }
 
-            if ($ref !== null) {
-                $sources[] = self::export($path, $ref);
-
-                continue;
+            $branches = $ref !== null ? [$ref] : (\count($paths) === 1 ? self::findReleaseBranches($path) : []);
+            foreach ($branches as $branch) {
+                $sources[] = $source = self::export($path, $branch);
+                $refs[$source->path] = [$path, $branch];
             }
-
-            if (\count($paths) === 1) {
-                foreach (self::findReleaseBranches($path) as $branch) {
-                    $sources[] = self::export($path, $branch);
-                }
+            if ($ref === null) {
+                $sources[] = PhpSource::fromDirectory($path);
             }
-            $sources[] = PhpSource::fromDirectory($path);
         }
 
         if ($sources === []) {
@@ -66,27 +62,38 @@ final class PhpSources
 
         \usort($sources, static fn (PhpSource $a, PhpSource $b): int => \version_compare($a->label, $b->label));
 
+        $newest = $sources[\array_key_last($sources)];
+        if (isset($refs[$newest->path])) {
+            [$path, $ref] = $refs[$newest->path];
+            self::exportFiles($path, $ref, $newest->path, self::findCodeFiles($path, $ref, '.'));
+        }
+
         return new self($sources);
     }
 
     /**
-     * @return array<int, Signature> One for each version that has it.
+     * @return array<int, Signature> One for each version that has it. Empty if it is ambiguous in one of them, because
+     *                               then nobody knows if the manual is still right for this version.
      */
     public function findSignatures(string $name): array
     {
-        return \array_values(\array_filter(\array_map(static fn (PhpSource $source): ?Signature => $source->findSignature($name), $this->sources)));
+        $signatures = \array_map(static fn (PhpSource $source): Signature|false|null => $source->findSignature($name), $this->sources);
+
+        return \in_array(false, $signatures, true) ? [] : \array_values(\array_filter($signatures));
     }
 
     /**
-     * @return array<int, IniSetting> One for each version that has it.
+     * @return array<int, IniSetting> The same for a setting of the php.ini.
      */
     public function findIniSettings(string $name): array
     {
-        return \array_values(\array_filter(\array_map(static fn (PhpSource $source): ?IniSetting => $source->findIniSetting($name), $this->sources)));
+        $settings = \array_map(static fn (PhpSource $source): IniSetting|false|null => $source->findIniSetting($name), $this->sources);
+
+        return \in_array(false, $settings, true) ? [] : \array_values(\array_filter($settings));
     }
 
     /**
-     * The only one that is sure to have all C files.
+     * The only one that has all C files.
      */
     public function newest(): PhpSource
     {
@@ -133,19 +140,40 @@ final class PhpSources
         }
         \register_shutdown_function(static fn () => self::remove($directory));
 
+        // all C files would be too much for every version, see "newest()"
+        self::exportFiles($path, $ref, $directory, [...self::FILES, ...self::findCodeFiles($path, $ref, '_INI_(ENTRY|BOOLEAN|MH)')]);
+
+        return PhpSource::fromDirectory($directory, \basename($ref));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function findCodeFiles(string $path, string $ref, string $pattern): array
+    {
         // "git grep" fails if there is no match
-        $iniFiles = self::git($path, ['grep', '-lE', '_INI_(ENTRY|BOOLEAN|MH)', $ref, '--', '*.c', '*.cpp', '*.h'], [0, 1]);
-        $files = self::FILES;
-        foreach (\array_filter(\explode("\n", $iniFiles)) as $file) {
-            $files[] = \substr($file, \strlen($ref) + 1);
+        $files = self::git($path, ['grep', '-lE', $pattern, $ref, '--', '*.c', '*.cpp', '*.h'], [0, 1]);
+
+        return \array_values(\array_map(
+            static fn (string $file): string => \substr($file, \strlen($ref) + 1),
+            \array_filter(\explode("\n", $files))
+        ));
+    }
+
+    /**
+     * @param array<int, string> $files
+     */
+    private static function exportFiles(string $path, string $ref, string $directory, array $files): void
+    {
+        if ($files === []) {
+            return;
         }
 
         $archive = $directory . '/php-src.tar';
         self::git($path, ['archive', '--format=tar', '--output=' . $archive, $ref, '--', ...$files]);
-        (new \PharData($archive))->extractTo($directory);
-        \unlink($archive);
-
-        return PhpSource::fromDirectory($directory, \basename($ref));
+        (new \PharData($archive))->extractTo($directory, null, true);
+        // unlike "unlink()", this also clears the cache, so that the next archive with this name is read
+        \PharData::unlinkArchive($archive);
     }
 
     private static function remove(string $directory): void

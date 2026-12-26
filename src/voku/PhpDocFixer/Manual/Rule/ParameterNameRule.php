@@ -27,9 +27,12 @@ final class ParameterNameRule implements Rule
     {
         $synopses = Synopsis::findAll($page);
         $known = $this->findKnownNames($page, $synopses, $sources);
-        if ($known === []) {
+        // a page can describe only a callback
+        if ($synopses === [] || $known === []) {
             return [];
         }
+
+        $names = $this->findNames($synopses[0], $sources);
 
         $references = $candidates = [];
         foreach ($page->findAll('parameter') as $parameter) {
@@ -39,7 +42,7 @@ final class ParameterNameRule implements Rule
                 || isset($known[$name])
                 || \preg_match('/^\w+$/', $name) !== 1
                 || $parameter->closest('methodparam') !== null
-                || $this->isAboutSomethingElse($parameter)
+                || self::isAboutSomethingElse($parameter)
             ) {
                 continue;
             }
@@ -56,27 +59,24 @@ final class ParameterNameRule implements Rule
         $findings = $unknown = [];
         foreach ($references as $name => $parameters) {
             $name = (string) $name;
-            $newName = $this->findNewName($page, $name, \array_map('strval', \array_keys($synopses[0]->parameters)), $candidates[$name]);
+            $newName = $this->findNewName($page, $name, $names, $candidates[$name]);
             if ($newName === null) {
                 $unknown[$name] = $page->line($parameters[0]->start);
 
                 continue;
             }
 
+            $offsets = \array_filter(
+                \array_map(static fn (Element $parameter): ?int => $page->findText($parameter, $name), $parameters),
+                static fn (?int $offset): bool => $offset !== null
+            );
             $findings[] = new Finding(
                 self::TOPIC,
                 $page->file,
                 $page->line($parameters[0]->start),
                 $synopses[0]->name . '() $' . $name,
                 'the parameter is called $' . $newName,
-                \array_map(
-                    static fn (Element $parameter): Edit => new Edit(
-                        $parameter->innerStart + (int) \strpos($page->inner($parameter), $name),
-                        \strlen($name),
-                        $newName
-                    ),
-                    $parameters
-                )
+                \array_values(\array_map(static fn (int $offset): Edit => new Edit($offset, \strlen($name), $newName), $offsets))
             );
         }
 
@@ -134,7 +134,25 @@ final class ParameterNameRule implements Rule
         return $known;
     }
 
-    private function isAboutSomethingElse(Element $parameter): bool
+    /**
+     * @return array<int, string> The parameters of the synopsis, empty if it is outdated itself.
+     */
+    private function findNames(Synopsis $synopsis, PhpSources $sources): array
+    {
+        $names = \array_map('strval', \array_keys($synopsis->parameters));
+        foreach ($sources->findSignatures($synopsis->name) as $signature) {
+            if (!$signature->isVariadic() && \array_diff($names, \array_keys($signature->parameters)) !== []) {
+                return [];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * E.g. for the parameters of a callback, or for the names of an old version in the changelog.
+     */
+    public static function isAboutSomethingElse(Element $parameter): bool
     {
         // the changelog can use the name that the parameter had in the old version
         $section = $parameter->closest('refsect1');

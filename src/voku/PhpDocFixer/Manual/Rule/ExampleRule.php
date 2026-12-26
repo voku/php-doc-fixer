@@ -267,7 +267,8 @@ final class ExampleRule implements Rule
             return [];
         }
 
-        $before = \substr($page->content, 0, $screen->start);
+        $start = ($screen->closest('example', 'informalexample') ?? $screen->parent)->start ?? 0;
+        $before = \substr($page->content, $start, $screen->start - $start);
         $label = \preg_match_all('/&example\.outputs[\w.]*;/', $before, $labels) > 0 ? \end($labels[0]) : '';
         if (\preg_match('/outputs\.[57]/', $label) === 1 || \preg_match('/PHP [57]\b/', $this->findExample($page, $screen)) === 1) {
             return [];

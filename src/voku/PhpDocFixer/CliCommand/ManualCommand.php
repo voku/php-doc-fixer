@@ -41,6 +41,9 @@ final class ManualCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        // the C files of php-src need more than the default of 128 MB
+        \ini_set('memory_limit', '-1');
+
         $path = \realpath((string) $input->getArgument('path'));
         if ($path === false) {
             $output->writeln('<error>The path "' . $input->getArgument('path') . '" does not exist.</error>');
@@ -100,7 +103,7 @@ final class ManualCommand extends Command
         }
 
         $report = $input->getOption('report');
-        if (\is_string($report) && \file_put_contents($report, $this->createReport($sources, $fixable, $open, $isFix)) === false) {
+        if (\is_string($report) && \file_put_contents($report, $this->createReport($sources, $fixable, $open, $errors, $isFix)) === false) {
             $output->writeln('<error>Could not write the report.</error>');
 
             return self::FAILURE;
@@ -155,10 +158,15 @@ final class ManualCommand extends Command
     /**
      * @param array<int, Finding> $fixable
      * @param array<int, Finding> $open
+     * @param array<int, string>  $errors  One for each page that could not be checked.
      */
-    private function createReport(PhpSources $sources, array $fixable, array $open, bool $isFix): string
+    private function createReport(PhpSources $sources, array $fixable, array $open, array $errors, bool $isFix): string
     {
         $report = "# PHP manual\n\nCompared with PHP " . \implode(', ', $sources->labels()) . ".\n";
+        if ($errors !== []) {
+            $report .= "\n## Not checked (" . \count($errors) . ")\n\n- " . \implode("\n- ", $errors) . "\n";
+        }
+
         $descriptions = ManualFixer::topics();
         foreach ([$isFix ? 'Fixed' : 'Fixable' => $fixable, 'To review' => $open] as $title => $findings) {
             $report .= "\n## " . $title . ' (' . \count($findings) . ")\n";

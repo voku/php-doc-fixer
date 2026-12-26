@@ -26,7 +26,7 @@ final class Page
     public readonly Element $root;
 
     /**
-     * @throws \UnexpectedValueException If the elements are not nested correctly.
+     * @throws \UnexpectedValueException If the page can not be parsed, e.g. because the elements are not nested correctly.
      */
     public function __construct(public readonly string $file, public readonly string $content)
     {
@@ -34,7 +34,10 @@ final class Page
         $this->root->innerEnd = $this->root->end = \strlen($content);
 
         $current = $this->root;
-        \preg_match_all(self::TOKEN, $content, $tokens, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE | \PREG_UNMATCHED_AS_NULL);
+        if (\preg_match_all(self::TOKEN, $content, $tokens, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE | \PREG_UNMATCHED_AS_NULL) === false) {
+            throw new \UnexpectedValueException('Could not parse ' . $file . ': ' . \preg_last_error_msg());
+        }
+
         foreach ($tokens as $token) {
             $name = $token['name'][0] ?? null;
             if ($name === null) {
@@ -79,6 +82,18 @@ final class Page
     public function text(Element $element): string
     {
         return \trim((string) \preg_replace('/\s+/', ' ', \strip_tags($this->inner($element))));
+    }
+
+    /**
+     * The offset of a part of "text()".
+     *
+     * @return int|null Null if it is not in one piece, e.g. because of a comment.
+     */
+    public function findText(Element $element, string $text): ?int
+    {
+        $pattern = '~<(?:!--.*?--|[^>]*)>(*SKIP)(*FAIL)|' . \preg_quote($text, '~') . '~s';
+
+        return \preg_match($pattern, $this->inner($element), $match, \PREG_OFFSET_CAPTURE) === 1 ? $element->innerStart + $match[0][1] : null;
     }
 
     /**

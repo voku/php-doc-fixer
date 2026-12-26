@@ -20,6 +20,7 @@ PHP_INI_BEGIN()
 #else
 	PHP_INI_ENTRY("demo.twice",	NULL,	PHP_INI_SYSTEM,	NULL)
 #endif
+	PHP_INI_ENTRY("demo.once",	NULL,	PHP_INI_SYSTEM,	NULL)
 PHP_INI_END()
 
 static void demo_fail(void)
@@ -36,6 +37,11 @@ PHP_FUNCTION(demo_throws)
 PHP_FUNCTION(demo_types)
 {
 	RETURN_FALSE;
+}
+
+PHP_METHOD(Demo_Shape, create)
+{
+	RETURN_NULL();
 }
 
 PHP_METHOD(Demo_Circle, area)

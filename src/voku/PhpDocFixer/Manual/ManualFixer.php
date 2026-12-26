@@ -88,10 +88,16 @@ final class ManualFixer
     /**
      * @return array{0: array<int, Finding>, 1: array<int, Finding>} The fixed ones (or the ones that can be fixed,
      *                                                               without "$write") and all others.
+     *
+     * @throws \UnexpectedValueException If the page can not be checked.
      */
     public function processFile(string $path, string $displayPath, bool $write): array
     {
-        $original = $content = (string) \file_get_contents($path);
+        $original = $content = @\file_get_contents($path);
+        if ($content === false) {
+            throw new \UnexpectedValueException('Could not read ' . $displayPath);
+        }
+
         $fixed = [];
         $open = [];
         for ($pass = 0; $pass < self::MAX_PASSES; ++$pass) {
@@ -109,11 +115,28 @@ final class ManualFixer
             new Page($displayPath, $content);
         }
 
-        if ($write && $content !== $original && \file_put_contents($path, $content) === false) {
-            throw new \RuntimeException('Could not write "' . $path . '".');
+        if ($write && $content !== $original) {
+            $this->write($path, $content);
         }
 
         return [$fixed, $open];
+    }
+
+    /**
+     * The old page is only replaced by a complete new one, e.g. if the disk is full.
+     */
+    private function write(string $path, string $content): void
+    {
+        $temporary = $path . '.' . \bin2hex(\random_bytes(4)) . '.tmp';
+        if (
+            @\file_put_contents($temporary, $content) !== \strlen($content)
+            || !@\chmod($temporary, (int) \fileperms($path) & 0777)
+            || !@\rename($temporary, $path)
+        ) {
+            @\unlink($temporary);
+
+            throw new \RuntimeException('Could not write "' . $path . '".');
+        }
     }
 
     /**
