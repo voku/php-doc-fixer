@@ -40,15 +40,30 @@ final class PhpStubsReader
      */
     public function parse(): array
     {
-        // The stubs are the source of truth: with reflection the result would depend on the running PHP version, the
-        // loaded extensions and even on polyfills.
-        $phpCode = PhpCodeParser::getPhpFiles(
-            $this->path,
-            [],
-            [],
-            [$this->stubsFileExtension],
-            ParserOptions::astOnly()
+        // Predefined constants in default values are still read from the running PHP, but e.g. "NIL" is deprecated there.
+        \set_error_handler(
+            static function (int $severity, string $message): bool {
+                if (($severity & (\E_DEPRECATED | \E_USER_DEPRECATED)) === 0) {
+                    return false;
+                }
+
+                return (bool) \preg_match('/^Constant .* is deprecated/', $message);
+            }
         );
+
+        try {
+            // The stubs are the source of truth: with reflection the result would depend on the running PHP version, the
+            // loaded extensions and even on polyfills.
+            $phpCode = PhpCodeParser::getPhpFiles(
+                $this->path,
+                [],
+                [],
+                [$this->stubsFileExtension],
+                ParserOptions::astOnly()
+            );
+        } finally {
+            \restore_error_handler();
+        }
 
         $return = [];
         foreach ($phpCode->getFunctions() as $function) {

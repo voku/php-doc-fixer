@@ -28,9 +28,22 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $PhpStubsInfo['mb_strpos']);
     }
 
-    public static function testPhpStubsReaderHandlesDeprecatedConstantsInCurrentStubs(): void
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideStubsWithDeprecatedConstants(): iterable
     {
-        $PhpStubsPath = __DIR__ . '/../vendor/jetbrains/phpstorm-stubs/imap/';
+        // only deprecated if the imap extension is loaded
+        yield 'imap' => [__DIR__ . '/../vendor/jetbrains/phpstorm-stubs/imap/', 'imap_setflag_full', 'options'];
+
+        yield 'core' => [__DIR__ . '/fixtures/stubs/deprecated-constant/', 'deprecated_constant', 'option'];
+    }
+
+    /**
+     * @dataProvider provideStubsWithDeprecatedConstants
+     */
+    public static function testPhpStubsReaderHandlesDeprecatedConstantsInCurrentStubs(string $PhpStubsPath, string $functionName, string $paramName): void
+    {
         $phpTypesFromPhpStubs = new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath);
 
         $deprecations = [];
@@ -53,7 +66,7 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         }
 
         static::assertSame([], $deprecations);
-        static::assertSame('int', $PhpStubsInfo['imap_setflag_full']['params']['options']);
+        static::assertSame('int', $PhpStubsInfo[$functionName]['params'][$paramName]);
     }
 
     public static function testPhpStubsReaderNormalizesRefinedPhpDocTypes(): void
