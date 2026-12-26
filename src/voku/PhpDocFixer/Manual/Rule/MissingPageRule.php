@@ -13,6 +13,7 @@ use voku\PhpDocFixer\Manual\Xml\Page;
  * Finds functions, classes and methods that are new in one of the PHP versions, but have no page yet.
  *
  * Older ones are not reported: most of them have no page on purpose, e.g. the old aliases of the pgsql extension.
+ * The pages of the patches count too, but only if their topic is selected.
  */
 final class MissingPageRule implements ManualRule
 {
@@ -26,9 +27,9 @@ final class MissingPageRule implements ManualRule
     ];
 
     /**
-     * @var array<string, true> The lower-case names in the format of "Declaration::$name".
+     * @var array<string, array<string, true>> For each page the lower-case names in the format of "Declaration::$name".
      */
-    private array $documented = [];
+    private array $names = [];
 
     public static function topics(): array
     {
@@ -37,13 +38,15 @@ final class MissingPageRule implements ManualRule
 
     public function check(Page $page, PhpSources $sources): array
     {
+        // the page is checked again after each change, only the last result counts
+        $this->names[$page->file] = [];
         foreach ($page->findAll('refname') as $name) {
-            $this->add($page->text($name) . '()');
+            $this->add($page, $page->text($name) . '()');
         }
 
         // the page of a class, the synopsis does not always have the namespace
         foreach ($page->findAll('titleabbrev') as $title) {
-            $this->add($page->text($title));
+            $this->add($page, $page->text($title));
         }
 
         return [];
@@ -51,10 +54,11 @@ final class MissingPageRule implements ManualRule
 
     public function finish(PhpSources $sources): array
     {
+        $documented = \array_merge(...\array_values($this->names));
         $old = $sources->sources[0]->declarations();
         $missing = $methods = [];
         foreach ($sources->newest()->declarations() as $key => $declaration) {
-            if (isset($old[$key]) || isset($this->documented[$key]) || \in_array($key, self::WITHOUT_PAGE, true)) {
+            if (isset($old[$key]) || isset($documented[$key]) || \in_array($key, self::WITHOUT_PAGE, true)) {
                 continue;
             }
 
@@ -62,7 +66,7 @@ final class MissingPageRule implements ManualRule
             $class = $declaration->className();
             if ($class === null) {
                 $missing[] = $this->createFinding($declaration, $declaration->name, 'new in PHP ' . $since . ', but there is no page');
-            } elseif (isset($this->documented[\strtolower($class)])) {
+            } elseif (isset($documented[\strtolower($class)])) {
                 $methods[$class][$since][] = $declaration;
             }
         }
@@ -80,9 +84,9 @@ final class MissingPageRule implements ManualRule
         return $missing;
     }
 
-    private function add(string $name): void
+    private function add(Page $page, string $name): void
     {
-        $this->documented[\strtolower(\ltrim($name, '\\'))] = true;
+        $this->names[$page->file][\strtolower(\ltrim($name, '\\'))] = true;
     }
 
     private function findFirstVersion(string $key, PhpSources $sources): string

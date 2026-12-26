@@ -13,6 +13,12 @@ if (( $# < 3 )); then
     exit 2
 fi
 
+# the old patches are deleted, so it must not be a directory with something else
+if [[ -d $3 && -n $(ls -A "$3") && ! -s $3/summary.md ]]; then
+    echo "The directory \"$3\" is not empty, and not from an earlier check." >&2
+    exit 2
+fi
+
 fixer=$(realpath "$(dirname "$0")/../../bin/phpdocfixer")
 manual=$(realpath "$1")
 php_src=$(realpath "$2")
@@ -32,12 +38,13 @@ copy_manual() {
     worktree add --quiet --detach "$work/$1" HEAD
 }
 
-# exit code 1 means that there is something to fix, or that a page could not be checked: this is in the report
+# The exit code is also 1 if there is something to fix, or if a page could not be checked. But the report is the last
+# thing that is written, so without it the run was not complete, and the patch would not be either.
 run_fixer() {
-    local copy=$1 status=0
+    local copy=$1
     shift
-    php "$fixer" manual --php-src="$php_src" "$@" "$work/$copy" > "$work/$copy.log" || status=$?
-    if (( status > 1 )); then
+    if ! php "$fixer" manual --php-src="$php_src" --report="$work/$copy.md" "$@" "$work/$copy" > "$work/$copy.log" 2>&1 \
+        && [[ ! -s $work/$copy.md ]]; then
         cat "$work/$copy.log" >&2
         return 1
     fi
@@ -72,9 +79,10 @@ print_section() {
     fi
 }
 
-rm -f "$output/report.md" "$output"/patches/*.diff
+rm -f "$output/report.md" "$output/summary.md" "$output"/patches/*.diff
 copy_manual manual
-run_fixer manual --report="$output/report.md"
+run_fixer manual
+mv "$work/manual.md" "$output/report.md"
 awk '/^## / { fixable = $2 == "Fixable" } fixable && /^### / { print $2 }' "$output/report.md" \
     | xargs -r -P "$(nproc)" -I '{}' bash -c 'set -euo pipefail; create_patch "$1"' _ '{}'
 
@@ -91,7 +99,7 @@ list_findings "$output/report.md" > "$work/now"
         print_section 'New since the last check' "$work/new"
         print_section 'Not reported any more' "$work/gone"
     else
-        printf '\nThere is no earlier report, so nothing is marked as new.\n'
+        printf '\nNo earlier report is available, so nothing is marked as new.\n'
     fi
 
     printf '\n## Patches\n\nOne topic is one pull request for `php/doc-en`, and a person has to review it first.\n\n| Patch | Pages |\n| --- | --- |\n'
@@ -104,6 +112,6 @@ list_findings "$output/report.md" > "$work/now"
 } > "$output/summary.md"
 
 if grep -q '^## Not checked' "$output/report.md"; then
-    echo 'Some pages could not be checked, see "Not checked" in the report.' >&2
+    echo 'Some files could not be checked, see "Not checked" in the report.' >&2
     exit 1
 fi

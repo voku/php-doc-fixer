@@ -30,6 +30,11 @@ final class PhpSource
 
     private ?CFunctions $functions = null;
 
+    /**
+     * @var array<int, string>
+     */
+    private array $errors = [];
+
     public function __construct(
         public readonly string $path,
         public readonly string $label,
@@ -87,6 +92,15 @@ final class PhpSource
         return $this->functions->findCode($signature instanceof Signature ? $signature->implementation : $name);
     }
 
+    /**
+     * @return array<int, string> The stubs that could not be read completely, e.g. because the syntax is too new. Empty
+     *                            if no rule needed them.
+     */
+    public function errors(): array
+    {
+        return $this->errors;
+    }
+
     private function readStubs(): void
     {
         if ($this->signatures !== null) {
@@ -94,6 +108,9 @@ final class PhpSource
         }
 
         $phpCode = (new PhpStubsReader($this->path, true, self::STUB_EXTENSION))->parseCode();
+        foreach ($phpCode->getParseErrors() as $error) {
+            $this->errors[] = 'PHP ' . $this->label . ': ' . \str_replace(\realpath($this->path) . '/', '', $error);
+        }
         $this->signatures = (new SignatureReader())->read($phpCode);
         $this->declarations = (new DeclarationReader($this->path))->read($phpCode);
     }

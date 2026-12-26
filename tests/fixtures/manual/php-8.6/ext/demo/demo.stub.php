@@ -74,6 +74,8 @@ namespace Demo {
 
         public function copy(): static {}
 
+        private function rotate(): void {}
+
         /** @prefer-ref $factor */
         public function scale(mixed $factor): void {}
 

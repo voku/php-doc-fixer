@@ -9,6 +9,7 @@ use voku\SimplePhpParser\Model\PHPClass;
 use voku\SimplePhpParser\Model\PHPEnum;
 use voku\SimplePhpParser\Model\PHPFunction;
 use voku\SimplePhpParser\Model\PHPInterface;
+use voku\SimplePhpParser\Model\PHPMethod;
 use voku\SimplePhpParser\Parsers\Helper\ParserContainer;
 
 /**
@@ -34,17 +35,21 @@ final class DeclarationReader
      */
     public function read(ParserContainer $phpCode): array
     {
-        $declarations = [];
+        $declarations = $classes = [];
         foreach ($phpCode->getFunctions() as $function) {
             $this->add($declarations, $function->name . '()', $function);
         }
 
         foreach ([...$phpCode->getClasses(), ...$phpCode->getInterfaces(), ...$phpCode->getEnums()] as $class) {
+            $classes[\strtolower($class->name)] = $class;
+        }
+
+        foreach ($classes as $class) {
             if (!$this->add($declarations, $class->name, $class)) {
                 continue;
             }
-            $inherited = self::findInheritedMethods($class, $phpCode);
-            foreach ($class->methods as $method) {
+            $inherited = self::findInheritedMethods($class, $classes);
+            foreach (self::findMethods($class) as $method) {
                 $name = \strtolower($method->name);
                 // the manual has no pages for most of the magic methods, e.g. "__serialize()"
                 $isMagic = \str_starts_with($name, '__') && $name !== '__construct';
@@ -60,9 +65,11 @@ final class DeclarationReader
     /**
      * The page of the interface or of the parent describes them, e.g. "Dom\ParentNode::append()" for "Dom\Document".
      *
+     * @param array<string, BasePHPClass> $classes Keyed by the lower-case name.
+     *
      * @return array<string, true> Keyed by the lower-case name.
      */
-    private static function findInheritedMethods(BasePHPClass $class, ParserContainer $phpCode): array
+    private static function findInheritedMethods(BasePHPClass $class, array $classes): array
     {
         $parents = match (true) {
             $class instanceof PHPClass => [...$class->interfaces, (string) $class->parentClass],
@@ -73,16 +80,31 @@ final class DeclarationReader
 
         $methods = [];
         foreach ($parents as $name) {
-            $parent = $phpCode->getInterface($name) ?? $phpCode->getClass($name);
+            $parent = $classes[\strtolower($name)] ?? null;
             if ($parent !== null) {
-                $methods += self::findInheritedMethods($parent, $phpCode);
-                foreach ($parent->methods as $method) {
-                    $methods[\strtolower($method->name)] = true;
+                $methods += self::findInheritedMethods($parent, $classes);
+                foreach (self::findMethods($parent) as $method) {
+                    if ($method->access !== 'private') {
+                        $methods[\strtolower($method->name)] = true;
+                    }
                 }
             }
         }
         // every class has its own constructor
         unset($methods['__construct']);
+
+        return $methods;
+    }
+
+    /**
+     * @return array<int, PHPMethod> Also the ones that only another declaration of the class has, because of "#if".
+     */
+    private static function findMethods(BasePHPClass $class): array
+    {
+        $methods = \array_values($class->methods);
+        foreach ($class->earlierDeclarations as $declaration) {
+            \array_push($methods, ...\array_values($declaration->methods));
+        }
 
         return $methods;
     }

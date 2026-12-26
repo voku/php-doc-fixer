@@ -36,6 +36,7 @@ final class MissingPageRuleTest extends ManualTestCase
             self::STUB . '17 Demo\Resizable: new in PHP 8.6, but there is no page',
             self::STUB . '22 Demo\Square: new in PHP 8.6, but there is no page',
             self::STUB . '39 Demo\Color: new in PHP 8.6, but there is no page',
+            self::STUB . '52 Demo\Palette: new in PHP 8.6, but there is no page',
         ], $this->find());
 
         // without another version nobody knows what is new
@@ -47,6 +48,7 @@ final class MissingPageRuleTest extends ManualTestCase
         $this->write('square', '<reference><titleabbrev>Demo\Square</titleabbrev><refentry><refnamediv><refname>Demo\Square::size</refname></refnamediv></refentry></reference>');
         $this->write('resizable', '<reference><titleabbrev>Demo\Resizable</titleabbrev></reference>');
         $this->write('color', '<reference><titleabbrev>demo\color</titleabbrev></reference>');
+        $this->write('palette', '<reference><titleabbrev>Demo\Palette</titleabbrev></reference>');
         // a link is no page
         $this->write('new', '<refentry><refnamediv><refname>demo_new_documented</refname></refnamediv><simpara><function>demo_new</function></simpara></refentry>');
 
@@ -56,6 +58,7 @@ final class MissingPageRuleTest extends ManualTestCase
             self::STUB . '19 Demo\Resizable: new in PHP 8.6, but there is no page: resize()',
             self::STUB . '24 Demo\Square: new in PHP 8.6, but there is no page: __construct(), rotate()',
             self::STUB . '43 Demo\Color: new in PHP 8.6, but there is no page: random()',
+            self::STUB . '49 Demo\Palette: new in PHP 8.6, but there is no page: mix()',
         ], $this->find());
     }
 
@@ -64,25 +67,39 @@ final class MissingPageRuleTest extends ManualTestCase
         static::assertSame([], $this->find(self::PHP_SRC, '/reference'));
     }
 
-    public function testPageOfAPatchIsNotMissing(): void
+    public function testPatches(): void
     {
         $patches = $this->createDirectory();
-        \file_put_contents($patches . '/demo.diff', "Title\n\n--- /dev/null\n+++ b/reference/demo/demo-new.xml\n@@ -0,0 +1 @@\n+<refentry><refnamediv><refname>demo_new</refname></refnamediv></refentry>\n");
+        \file_put_contents($patches . '/deprecations.diff', "Title\n\n--- /dev/null\n+++ b/reference/demo/demo-new.xml\n@@ -0,0 +1 @@\n+<refentry><refnamediv><refname>demo_new</refname></refnamediv></refentry>\n");
+        \file_put_contents($patches . '/examples.diff', "Title\n\n--- a/reference/demo/new.xml\n+++ b/reference/demo/new.xml\n@@ -1 +1 @@\n-<refentry><refnamediv><refname>demo_new_documented</refname></refnamediv></refentry>\n+<refentry><refnamediv><refname>demo_other</refname></refnamediv></refentry>\n");
+        $this->write('new', "<refentry><refnamediv><refname>demo_new_documented</refname></refnamediv></refentry>\n");
+        $find = fn (array $topics): array => \array_map(
+            static fn (array $findings): array => \array_column($findings, 'subject'),
+            (new ManualFixer(static::sources(), $topics, [new PatchRule($patches), new MissingPageRule()]))->processPath($this->manual, $this->manual, false)
+        );
+        $classes = ['Demo\Resizable', 'Demo\Square', 'Demo\Color', 'Demo\Palette'];
 
-        [$fixable, $open] = (new ManualFixer(static::sources(), [], [new PatchRule($patches), new MissingPageRule()]))
-            ->processPath($this->manual, $this->manual, false);
-
-        static::assertSame(['reference/demo/demo-new.xml'], \array_column($fixable, 'file'));
-        static::assertSame(['Demo\Resizable', 'Demo\Square', 'Demo\Color'], \array_column($open, 'subject'));
+        // the new page is there, and the old name is not on its page any more
+        static::assertSame([['new.xml', 'demo-new.xml'], ['demo_new_documented()', ...$classes]], $find([]));
+        static::assertSame([['demo-new.xml'], $classes], $find(['deprecations', 'missing-pages']));
+        // then the patches are not used
+        static::assertSame([[], ['demo_new()', ...$classes]], $find(['missing-pages']));
+        static::assertSame([['demo-new.xml'], []], $find(['deprecations']));
     }
 
-    public function testTopic(): void
+    public function testBrokenStubIsReported(): void
     {
-        [, $open] = (new ManualFixer(static::sources(), ['missing-pages']))->processPath($this->manual, $this->manual, false);
-        static::assertCount(4, $open);
+        $phpSrc = $this->createDirectory();
+        \mkdir($phpSrc . '/main');
+        \copy(self::PHP_SRC[0] . '/main/php_version.h', $phpSrc . '/main/php_version.h');
+        \file_put_contents($phpSrc . '/demo.stub.php', "<?php\n\nfunction demo_new_syntax(: void {}\n");
 
-        [, $open] = (new ManualFixer(static::sources(), ['examples']))->processPath($this->manual, $this->manual, false);
-        static::assertSame([], $open);
+        $errors = [];
+        (new ManualFixer(PhpSources::fromPaths([$phpSrc, self::PHP_SRC[1]]), [], [new MissingPageRule()]))
+            ->processPath($this->manual, $this->manual, false, $errors);
+
+        static::assertCount(1, $errors);
+        static::assertStringStartsWith('PHP 8.6: demo.stub.php:3 | Syntax error', $errors[0]);
     }
 
     /**

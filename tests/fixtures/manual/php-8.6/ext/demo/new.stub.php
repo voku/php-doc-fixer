@@ -19,7 +19,7 @@ namespace Demo {
         public function resize(int $size): void;
     }
 
-    class Square extends Shape implements Resizable
+    class Square extends Shape implements resizable
     {
         public function __construct(int $size) {}
 
@@ -42,6 +42,17 @@ namespace Demo {
 
         public static function random(): self {}
     }
+
+#if defined(DEMO)
+    class Palette
+    {
+        public function mix(): void {}
+    }
+#else
+    class Palette
+    {
+    }
+#endif
 
     /** @undocumentable */
     class Hidden
