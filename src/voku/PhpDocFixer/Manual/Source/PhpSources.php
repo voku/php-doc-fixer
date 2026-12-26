@@ -94,11 +94,19 @@ final class PhpSources
 
     /**
      * @return array<int, PhpSource> Without the one that is still in development: a change there can be reverted, and
-     *                               nobody knows its version for the changelog.
+     *                               nobody knows its version for the changelog. Only one for each version, e.g. if the
+     *                               clone has checked out a release branch: a difference between them is not a new version.
      */
     public function released(): array
     {
-        return \array_values(\array_filter($this->sources, static fn (PhpSource $source): bool => $source->isReleased));
+        $released = [];
+        foreach ($this->sources as $source) {
+            if ($source->isReleased) {
+                $released[$source->label] = $source;
+            }
+        }
+
+        return \array_values($released);
     }
 
     /**

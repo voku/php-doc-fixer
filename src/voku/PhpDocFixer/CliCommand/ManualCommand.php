@@ -13,7 +13,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 use voku\PhpDocFixer\Manual\Finding;
 use voku\PhpDocFixer\Manual\ManualFixer;
 use voku\PhpDocFixer\Manual\Source\PhpSources;
-use voku\PhpDocFixer\Manual\Xml\Snippets;
 
 /**
  * Checks the PHP manual with everything that we have, and fixes what is certain.
@@ -72,22 +71,8 @@ final class ManualCommand extends Command
         $output->writeln('PHP versions: ' . \implode(', ', $sources->labels()));
 
         $isFix = $input->getOption('fix') === true;
-        $root = $this->findRoot($path);
-        $fixer = new ManualFixer($sources, $topics, null, Snippets::read($root));
-        $fixable = $open = $errors = [];
-        foreach (ManualFixer::findPages($path) as $page) {
-            $displayPath = \ltrim(\substr($page, \strlen($root)), '/\\');
-
-            try {
-                [$pageFixable, $pageOpen] = $fixer->processFile($page, \str_replace('\\', '/', $displayPath), $isFix);
-            } catch (\UnexpectedValueException $exception) {
-                $errors[] = $exception->getMessage();
-
-                continue;
-            }
-            \array_push($fixable, ...$pageFixable);
-            \array_push($open, ...$pageOpen);
-        }
+        $errors = [];
+        [$fixable, $open] = (new ManualFixer($sources, $topics))->processPath($this->findRoot($path), $path, $isFix, $errors);
 
         foreach ($fixable as $finding) {
             $output->writeln($this->format($finding));
@@ -114,7 +99,7 @@ final class ManualCommand extends Command
     }
 
     /**
-     * The patches need the path in the repository, e.g. "reference/array/functions/count.xml".
+     * The patches are relative to the directory of the manual.
      */
     private function findRoot(string $path): string
     {

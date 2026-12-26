@@ -90,6 +90,22 @@ E;
         static::assertSame(['? 1 demo.xml: the page was changed, so the patch does not apply any more'], static::check($rule, "one\none\none\n"));
     }
 
+    public function testNewFile(): void
+    {
+        $directory = $this->createDirectory();
+        \file_put_contents($directory . '/demo.diff', "Title\n\n--- a/reference/demo/demo.xml\n+++ b/reference/demo/demo.xml\n@@ -1 +1 @@\n-one\n+two\n--- /dev/null\n+++ b/reference/demo/new.xml\n@@ -0,0 +1,3 @@\n+<a>\n+\n+</a>\n");
+        $rule = new PatchRule($directory);
+
+        static::assertSame(['reference/demo/demo.xml', 'reference/demo/new.xml'], $rule->findFiles([]));
+        static::assertSame([], $rule->findFiles(['other']));
+        static::assertTrue($rule->isNewFile('reference/demo/new.xml'));
+        static::assertFalse($rule->isNewFile('reference/demo/demo.xml'));
+        static::assertSame("two\n", $this->fix($rule, "one\n"));
+        static::assertSame("<a>\n\n</a>\n", $this->fix($rule, '', 'reference/demo/new.xml'));
+        static::assertSame([], static::check($rule, "<a>\n\n</a>\n", 'reference/demo/new.xml'));
+        static::assertSame(['? 1 new.xml: the page was changed, so the patch does not apply any more'], static::check($rule, "<a>\n</a>\n", 'reference/demo/new.xml'));
+    }
+
     public function testOtherPage(): void
     {
         static::assertSame([], static::check($this->createRule(), self::PAGE, 'reference/other/demo/demo.xml'));
@@ -104,7 +120,7 @@ E;
         $rule = new PatchRule();
         foreach ($files as $file) {
             $patch = (string) \file_get_contents($file);
-            static::assertMatchesRegularExpression('/^\w.+\n\n--- a\//', $patch, $file);
+            static::assertMatchesRegularExpression('~^\w.+\n\n--- (?:a/|/dev/null\n)~', $patch, $file);
 
             \preg_match_all('~^\+\+\+ b/(\S+)$~m', $patch, $pages);
             foreach ($pages[1] as $page) {

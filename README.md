@@ -62,8 +62,8 @@ There are two kinds of fixes, and the output counts them separately:
 | `synopsis-types`, `synopsis-parameters`, `synopsis-modifiers` | the stubs | if it is unambiguous |
 | `parameter-names` | the stubs | if only one parameter can be meant |
 | `return-values` | the return type in the stubs | `&return.success;`, `&return.void;` and `&return.true.always;` |
-| `deprecations` | the attribute `#[\Deprecated]` in the stubs | adds the warning and the entry in the changelog |
-| `changelog` | the stubs of each version with the one before | adds the entry if the return type changed from `bool` to `true` |
+| `deprecations` | the attribute `#[\Deprecated]` in the stubs of the newest released version | adds the warning and the entry in the changelog |
+| `changelog` | the stubs of each released version with the one before | adds the entry if the return type changed from `bool` to `true` |
 | `ini-settings` | the `PHP_INI_ENTRY()` macros in the C files | if the handler has no check of its own |
 | `examples` | the PHP syntax and the signatures of the called functions | only reported |
 | `example-outputs` | the messages of PHP 8 | "Undefined index/offset/variable" |
@@ -80,6 +80,8 @@ A patch is a normal diff of `doc-en` with a description in the first line, and t
 ```bash
 (echo 'exceptions of the Phar extension'; echo; git -C ../doc-en diff) > resources/patches/phar-exceptions.diff
 ```
+
+A patch can also create a file in an existing directory (`git add -N` shows it in the diff), and it can add a text that many pages share to `language-snippets.ent` or `reference/<extension>/entities.ent`. The rules use such a text instead of writing the same one again, and it is only added if a page needs it. Patches are applied before the rules. With a single page as the path, only this page and its shared texts are changed, so pass the directory to create the new pages too.
 
 It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. If the same lines are on the page more than once, use more context, e.g. `git diff -U5`. Delete a patch as soon as it is merged in `php/doc-en`.
 

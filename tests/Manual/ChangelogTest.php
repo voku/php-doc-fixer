@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace voku\tests\Manual;
 
 use voku\PhpDocFixer\Manual\Changelog;
+use voku\PhpDocFixer\Manual\Finding;
 use voku\PhpDocFixer\Manual\Rule\ChangelogRule;
 use voku\PhpDocFixer\Manual\Rule\DeprecationRule;
+use voku\PhpDocFixer\Manual\Source\PhpSources;
 use voku\PhpDocFixer\Manual\Xml\Page;
 use voku\PhpDocFixer\Manual\Xml\Snippets;
 
@@ -21,6 +23,8 @@ final class ChangelogTest extends ManualTestCase
         'demo.changelog.object'          => '<row><entry>8.4.0</entry><entry>&nested;</entry></row>',
         'demo.changelog.new'             => '<row><entry>8.6.0</entry><entry>&nested;</entry></row>',
         'nested'                         => 'Another text.',
+        'ext.other.changelog.new'        => '<row><entry>8.5.0</entry><entry>New.</entry></row>',
+        'new'                            => "<row xmlns=\"http://docbook.org/ns/docbook\">\n <entry>8.5.0</entry>\n <entry>New.</entry>\n</row>",
     ];
 
     private const WARNING = "\n\n <refsynopsisdiv>\n  &warn.deprecated.%s-8-6-0;\n </refsynopsisdiv>";
@@ -92,11 +96,32 @@ final class ChangelogTest extends ManualTestCase
             self::createPage($synopsis, '', '<refsynopsisdiv>&warn.deprecated.function-8-5-0;</refsynopsisdiv>'),
             ['5 demo_old(): deprecated since PHP 8.6 in the stub, but since PHP 8.5 on the page'],
         ];
+        yield 'another version in the words of the page' => [
+            self::createPage($synopsis, '', '<refsynopsisdiv><caution><simpara>This function is <emphasis>deprecated</emphasis> as of PHP 8.5.0.</simpara></caution></refsynopsisdiv>'),
+            ['5 demo_old(): deprecated since PHP 8.6 in the stub, but since PHP 8.5 on the page'],
+        ];
+        yield 'another version for some arguments' => [
+            self::createPage($synopsis, $changelog, \sprintf(self::WARNING, 'function') . '<refsynopsisdiv><note><simpara>For this function, passing &null; is deprecated as of PHP 8.1. Calling this function with two arguments is deprecated as of PHP 8.4.</simpara></note></refsynopsisdiv>'),
+            [],
+        ];
+        yield 'another version in the changelog' => [
+            self::createPage($synopsis, self::createChangelog(self::createRow('8.5.0', 'This function has been deprecated.'))),
+            ['5 demo_old(): deprecated since PHP 8.6 in the stub, but since PHP 8.5 on the page'],
+        ];
         yield 'a version without a snippet' => [
             self::createPage('<type>void</type><methodname>demo_older</methodname>'),
             ['5 demo_older(): deprecated since PHP 8.4, but there is no warning and no entry in the changelog'],
         ];
         yield 'an unknown snippet in the changelog' => [self::createPage($synopsis, self::createChangelog("     &unknown;\n")), []];
+    }
+
+    public function testCommentsAndOtherDeprecationsAreNoWarning(): void
+    {
+        $synopsis = '<type>void</type><methodname>demo_old</methodname>';
+        $comment = "<!-- &warn.deprecated.function-8-6-0; &warn.deprecated.function-8-5-0; -->\n";
+        $page = self::createPage($synopsis, $comment . self::createChangelog(self::createRow('8.5.0', 'Passing &null; is deprecated.')));
+
+        static::assertSame(['5 demo_old(): deprecated since PHP 8.6, but there is no warning and no entry in the changelog'], self::checkDeprecation($page));
     }
 
     public function testReturnTypeIsAlwaysTrue(): void
@@ -114,8 +139,8 @@ final class ChangelogTest extends ManualTestCase
             $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS)
         );
         static::assertSame(
-            self::createPage($synopsis, $values . self::createChangelog("     &return.type.true.86;\n     &demo.changelog.object;\n")),
-            $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS + ['return.type.true.86' => $row])
+            self::createPage($synopsis, $values . self::createChangelog("     &ext.demo.true;\n     &demo.changelog.object;\n")),
+            $this->fix(new ChangelogRule(), $page, snippets: self::SNIPPETS + ['ext.other.true' => $row, 'ext.demo.true' => $row])
         );
     }
 
@@ -155,10 +180,40 @@ final class ChangelogTest extends ManualTestCase
         yield 'with an entry' => [self::createPage($synopsis, self::createChangelog("     &demo.changelog.new;\n")), []];
         yield 'an unknown snippet' => [self::createPage($synopsis, self::createChangelog("     &unknown;\n")), []];
         yield 'the class instead of static' => [self::createPage('<type>static</type><methodname>Demo\Shape::copy</methodname>'), []];
+        foreach (['Now has a return type of <type>true</type> instead of <type>bool</type>.', 'It now has a tentative return of <type>true</type>.', 'Always returns &true; now, it was <type>bool</type>.'] as $text) {
+            yield $text => [self::createPage('<type>bool</type><methodname>demo_changed</methodname>', self::createChangelog(self::createRow('8.6.0', $text))), []];
+        }
         yield 'an entry for something else' => [
             self::createPage('<type class="union"><type>true</type><type>null</type></type><methodname>demo_changed</methodname>', self::createChangelog("     &demo.changelog.new;\n")),
             ['? 5 demo_changed(): changed in PHP 8.6, but there is no entry in the changelog: the return type is true, it was bool'],
         ];
+    }
+
+    public function testChangesOfThreeVersions(): void
+    {
+        $functions = [
+            '8.4' => 'demo_back(): bool {} function demo_reference(int $a): void {} function demo_rest(int $a = 1): void {} function demo_default(string $a = "x", ?int $b = null): void {}',
+            '8.5' => 'demo_back(): true {} function demo_reference(int &$a): void {} function demo_rest(int ...$a): void {} function demo_default(string $a = "X", ?int $b = NULL): void {}',
+            '8.6' => 'demo_back(): bool {} function demo_reference(int &$a): void {} function demo_rest(int ...$a): void {} function demo_default(string $a = "X", ?int $b = null): void {}',
+        ];
+        $paths = [];
+        foreach ($functions as $version => $stub) {
+            $paths[] = $path = $this->createDirectory();
+            \mkdir($path . '/main');
+            \file_put_contents($path . '/main/php_version.h', '#define PHP_VERSION "' . $version . ".1\"\n");
+            \file_put_contents($path . '/main/demo.stub.php', '<?php function ' . $stub);
+        }
+        $sources = PhpSources::fromPaths($paths);
+        $check = static fn (string $name): array => \array_map(
+            static fn (Finding $finding): string => ($finding->isFixable() ? '' : '? ') . \explode('the changelog: ', $finding->message)[1],
+            (new ChangelogRule())->check(new Page('reference/demo/demo.xml', self::createPage('<type>bool</type><methodname>' . $name . '</methodname>'), self::SNIPPETS), $sources)
+        );
+
+        // "bool" is right again, so the page must not say "true"
+        static::assertSame(['? the return type is true, it was bool', '? the return type is bool, it was true'], $check('demo_back'));
+        static::assertSame(['? $a is passed by reference, it was not'], $check('demo_reference'));
+        static::assertSame(['? $a is variadic, it was not'], $check('demo_rest'));
+        static::assertSame(['? $a has the default value "X", it was "x"'], $check('demo_default'));
     }
 
     /**
@@ -167,7 +222,7 @@ final class ChangelogTest extends ManualTestCase
     public function testPlaceOfTheNewEntry(string $rows, ?string $expected): void
     {
         $page = new Page('demo.xml', '<refsect1 role="changelog"><tbody>' . $rows . '</tbody></refsect1>', self::SNIPPETS);
-        $edit = Changelog::of($page)->insert('8.5.0', [], 'new');
+        $edit = Changelog::of($page)->insert('8.5.0', ['New.']);
 
         static::assertSame($expected, $edit === null ? null : \substr($page->apply([$edit])[0], \strlen('<refsect1 role="changelog"><tbody>'), -\strlen('</tbody></refsect1>')));
     }
@@ -199,13 +254,20 @@ final class ChangelogTest extends ManualTestCase
         static::assertSame([], Snippets::read($directory));
 
         \file_put_contents($directory . '/' . Snippets::FILE, "<!-- <!ENTITY old 'x'> -->\n<!ENTITY one '<row\n role=\"a\">&two;</row>'>\n<!ENTITY two \"it's\">\n<!ENTITY none ''>\n");
+        \mkdir($directory . '/reference/demo', 0700, true);
+        \file_put_contents($directory . '/reference/demo/' . Snippets::FILE_OF_EXTENSION, "<entities>\n<!-- <entity name=\"ext.demo.old\">x</entity> -->\n<entity name=\"ext.demo.new\">\n <simpara>\n  Text.\n </simpara>\n</entity>\n</entities>\n");
         $snippets = Snippets::read($directory);
-        static::assertSame(['one' => "<row\n role=\"a\">&two;</row>", 'two' => "it's", 'none' => ''], $snippets);
+        static::assertSame(['one' => "<row\n role=\"a\">&two;</row>", 'two' => "it's", 'none' => '', 'ext.demo.new' => "<simpara>\n  Text.\n </simpara>"], $snippets);
 
         $page = new Page('demo.xml', '', $snippets);
         static::assertSame("<row\n role=\"a\">it's</row> &other;", $page->expandSnippets('&one; &other;'));
         static::assertTrue($page->hasSnippet('two'));
         static::assertFalse($page->hasSnippet('old'));
+
+        $page = new Page('demo.xml', '', ['row' => "<row xmlns=\"x\">\n <entry>\n  Use <literal>\"a b\"</literal>\n  now.\n </entry>\n</row>"]);
+        static::assertSame('row', $page->findSnippet('<row> <entry>Use <literal>"a b"</literal> now.</entry></row>'));
+        static::assertNull($page->findSnippet('<row><entry>Use <literal>"ab"</literal> now.</entry></row>'));
+        static::assertNull($page->findSnippet('<row><entry>Use <literal>"a b"</literal>now.</entry></row>'));
     }
 
     /**

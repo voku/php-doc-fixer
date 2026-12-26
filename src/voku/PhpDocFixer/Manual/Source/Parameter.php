@@ -28,4 +28,27 @@ final class Parameter
     {
         return $this->default !== null;
     }
+
+    /**
+     * Two expressions for the same value are equal afterwards, e.g. "0o644" and "0644".
+     */
+    public static function normalizeDefault(string $default): string
+    {
+        // but not in a string
+        $default = (string) \preg_replace('/(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')(*SKIP)(*FAIL)|\s+/s', '', $default);
+        // "0o644" and "0644", "\PHP_EOL" and "PHP_EOL"
+        $default = (string) \preg_replace(['/^0o(?=[0-7]+$)/i', '/^\\\\(?=\w)/'], ['0', ''], $default);
+        // a backslash has another meaning in the other quotes
+        $default = (string) \preg_replace_callback(
+            '/"(?:[^"\\\\]|\\\\.)*"(*SKIP)(*FAIL)|\'((?:[^\'\\\\]|\\\\.)*)\'/s',
+            static fn (array $match): string => '"' . \addcslashes(\strtr($match[1], ['\\\\' => '\\', '\\\'' => '\'']), '"\\') . '"',
+            $default
+        );
+        $lower = \strtolower($default);
+        if ($lower === 'array()') {
+            return '[]';
+        }
+
+        return \in_array($lower, ['null', 'true', 'false'], true) ? $lower : $default;
+    }
 }

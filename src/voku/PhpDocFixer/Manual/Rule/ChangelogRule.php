@@ -23,6 +23,11 @@ final class ChangelogRule implements Rule
 
     private const ALWAYS_TRUE = 'the return type is true, it was bool';
 
+    /**
+     * There are different texts, e.g. "Now has a return type of <type>true</type> instead of <type>bool</type>."
+     */
+    private const ENTRY_FOR_TRUE = '~(?=.*(?:&true;|<type>true</type>))(?=.*(?:\bbool\b|\breturn type\b|\btentative return\b))~s';
+
     public static function topics(): array
     {
         return [self::TOPIC => 'changed signatures without an entry in the changelog'];
@@ -48,7 +53,7 @@ final class ChangelogRule implements Rule
             $rows = $changelog->findRows($version);
             $isAlwaysTrue = \array_unique(\array_values($changes)) === [self::ALWAYS_TRUE];
             // an entry for something else does not say that this has changed
-            if ($isAlwaysTrue ? \preg_grep('~&true;.*bool|bool.*&true;~s', $rows) !== [] : $rows !== []) {
+            if ($isAlwaysTrue ? \preg_grep(self::ENTRY_FOR_TRUE, $rows) !== [] : $rows !== []) {
                 continue;
             }
 
@@ -58,7 +63,7 @@ final class ChangelogRule implements Rule
                 $page->line($synopses[0]->element->start),
                 \implode(' and ', \array_map(static fn (string $name): string => $name . '()', \array_keys($changes))),
                 'changed in PHP ' . $source->label . ', but there is no entry in the changelog: ' . \implode('; ', \array_unique($changes)),
-                $isAlwaysTrue && $this->isAlwaysTrue($synopses, $source) ? $this->createEntry($page, $synopses, $changelog, $source->label) : []
+                $isAlwaysTrue && $this->isAlwaysTrue($synopses, $source) && $this->isAlwaysTrue($synopses, $released[\count($released) - 1]) ? $this->createEntry($page, $synopses, $changelog, $source->label) : []
             );
         }
 
@@ -117,10 +122,16 @@ final class ChangelogRule implements Rule
         if ($old->isNative && $new->isNative && !$this->hasSameTypes($old->types, $new->types)) {
             return 'is ' . \implode('|', $new->types) . ', it was ' . \implode('|', $old->types);
         }
+        if ($old->byReference !== $new->byReference) {
+            return $new->byReference ? 'is passed by reference, it was not' : 'is not passed by reference, it was';
+        }
+        if ($old->variadic !== $new->variadic) {
+            return $new->variadic ? 'is variadic, it was not' : 'is not variadic, it was';
+        }
         if ($old->isOptional() !== $new->isOptional()) {
             return $new->isOptional() ? 'is optional, it was required' : 'is required, it was optional';
         }
-        if (\strcasecmp((string) $old->default, (string) $new->default) !== 0) {
+        if (Parameter::normalizeDefault((string) $old->default) !== Parameter::normalizeDefault((string) $new->default)) {
             return 'has the default value ' . $new->default . ', it was ' . $old->default;
         }
 
@@ -191,12 +202,7 @@ final class ChangelogRule implements Rule
             $edits[] = new Edit($offset, \strlen('&return.success;'), '&return.true.always;');
         }
 
-        $snippet = 'return.type.true.' . \str_replace('.', '', $version);
-        $entry = $changelog->insert(
-            $version . '.0',
-            ['The return type is &true; now; previously, it was <type>bool</type>.'],
-            $page->hasSnippet($snippet) ? $snippet : null
-        );
+        $entry = $changelog->insert($version . '.0', ['The return type is &true; now; previously, it was <type>bool</type>.']);
 
         return $entry === null ? [] : [...$edits, $entry];
     }
