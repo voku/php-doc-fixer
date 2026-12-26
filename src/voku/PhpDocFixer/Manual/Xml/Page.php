@@ -95,7 +95,12 @@ final class Page
      */
     public function findSnippet(string $xml): ?string
     {
-        $normalize = static fn (string $text): string => (string) \preg_replace('/ xmlns="[^"]*"|\s+/', '', $text);
+        // only the space next to a block does not matter
+        $normalize = static fn (string $text): string => \trim((string) \preg_replace(
+            ['/ xmlns="[^"]*"/', '/\s+/', '~ ?(</?(?:row|entry|para|simpara)\b[^>]*>) ?~'],
+            ['', ' ', '$1'],
+            $text
+        ));
         $extension = \explode('/', $this->file)[1] ?? '';
         $xml = $normalize($xml);
         foreach ($this->snippets as $name => $text) {

@@ -359,6 +359,14 @@ final class SynopsisRule implements Rule
     }
 
     /**
+     * The manual can leave out the namespace, e.g. "IntervalBoundary::ClosedOpen".
+     */
+    private function normalizeDefault(string $default): string
+    {
+        return (string) \preg_replace('/^(?:\w+\\\\)+(?=\w)/', '', Parameter::normalizeDefault($default));
+    }
+
+    /**
      * @param non-empty-array<int, Parameter> $expected
      *
      * @return array<int, Finding>
@@ -368,7 +376,7 @@ final class SynopsisRule implements Rule
         $isRepeated = ($element->attributes['rep'] ?? '') === 'repeat';
         $isOptional = $isRepeated || ($element->attributes['choice'] ?? '') === 'opt';
         $initializer = $element->firstChild('initializer');
-        $documented = $initializer === null ? null : Parameter::normalizeDefault($this->decode($page->inner($initializer)));
+        $documented = $initializer === null ? null : $this->normalizeDefault($this->decode($page->inner($initializer)));
 
         $defaults = [];
         $isAlwaysDifferent = true;
@@ -377,7 +385,7 @@ final class SynopsisRule implements Rule
                 return [];
             }
 
-            $default = $parameter->default === null || $parameter->default === 'UNKNOWN' ? null : Parameter::normalizeDefault($parameter->default);
+            $default = $parameter->default === null || $parameter->default === 'UNKNOWN' ? null : $this->normalizeDefault($parameter->default);
             if ($parameter->isOptional() === $isOptional && $default === $documented) {
                 $isAlwaysDifferent = false;
             }

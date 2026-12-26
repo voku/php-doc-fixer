@@ -17,7 +17,6 @@ use voku\PhpDocFixer\Manual\Rule\ReturnValueRule;
 use voku\PhpDocFixer\Manual\Rule\Rule;
 use voku\PhpDocFixer\Manual\Rule\SynopsisRule;
 use voku\PhpDocFixer\Manual\Source\PhpSources;
-use voku\PhpDocFixer\Manual\Xml\Edit;
 use voku\PhpDocFixer\Manual\Xml\Page;
 use voku\PhpDocFixer\Manual\Xml\Snippets;
 
@@ -72,19 +71,19 @@ final class ManualFixer
      * Checks everything in the path. The shared texts of the patches are part of it, but only if a page uses them.
      *
      * @param string             $root   The directory of the manual, the patches are relative to it.
-     * @param array<int, string> $errors One for each page that could not be checked.
+     * @param array<int, string> $errors One for each file that could not be checked.
      *
      * @return array{0: array<int, Finding>, 1: array<int, Finding>} See "processFile()".
      */
     public function processPath(string $root, string $path, bool $write, array &$errors = []): array
     {
         $this->snippets += Snippets::read($root);
-        [$texts, $open] = $this->findNewTexts($root);
+        [$texts, $open] = $this->findNewTexts($root, $errors);
 
-        $fixed = [];
+        $fixed = $usedTexts = [];
         foreach ([...self::findPages($path), ...$this->findNewPages($root, $path)] as $page) {
             try {
-                [$pageFixed, $pageOpen] = $this->processFile($page, self::relativePath($root, $page), $write);
+                [$content, $pageFixed, $pageOpen] = $this->processAndWrite($page, self::relativePath($root, $page), $write);
             } catch (\UnexpectedValueException $exception) {
                 $errors[] = $exception->getMessage();
 
@@ -92,16 +91,17 @@ final class ManualFixer
             }
             \array_push($fixed, ...$pageFixed);
             \array_push($open, ...$pageOpen);
+
+            // also if the page is not changed, because an earlier run could have stopped before it wrote the text
+            foreach ($texts as $file => $names) {
+                if (\preg_match('/&(?:' . \implode('|', \array_map('preg_quote', $names)) . ');/', $content) === 1) {
+                    $usedTexts[$file] = true;
+                }
+            }
         }
 
-        $changes = \implode("\n", \array_merge(...\array_map(
-            static fn (Finding $finding): array => \array_map(static fn (Edit $edit): string => $edit->replacement, $finding->edits),
-            $fixed
-        )));
-        foreach ($texts as $file => $names) {
-            if (\preg_match('/&(?:' . \implode('|', \array_map('preg_quote', $names)) . ');/', $changes) === 1) {
-                \array_push($fixed, ...$this->processFile($root . '/' . $file, $file, $write)[0]);
-            }
+        foreach (\array_keys($usedTexts) as $file) {
+            \array_push($fixed, ...$this->processFile($root . '/' . $file, $file, $write)[0]);
         }
 
         return [$fixed, $open];
@@ -143,6 +143,18 @@ final class ManualFixer
      */
     public function processFile(string $path, string $displayPath, bool $write): array
     {
+        [, $fixed, $open] = $this->processAndWrite($path, $displayPath, $write);
+
+        return [$fixed, $open];
+    }
+
+    /**
+     * @return array{0: string, 1: array<int, Finding>, 2: array<int, Finding>} See "process()".
+     *
+     * @throws \UnexpectedValueException If the page can not be checked.
+     */
+    private function processAndWrite(string $path, string $displayPath, bool $write): array
+    {
         $original = $content = $this->read($path, $displayPath);
         [$content, $fixed, $open] = $this->process($displayPath, $content);
 
@@ -150,7 +162,7 @@ final class ManualFixer
             $this->write($path, $content);
         }
 
-        return [$fixed, $open];
+        return [$content, $fixed, $open];
     }
 
     private function read(string $path, string $displayPath): string
@@ -197,11 +209,13 @@ final class ManualFixer
     /**
      * Reads the shared texts that the patches add, so that the pages can use them.
      *
+     * @param array<int, string> $errors One for each file that could not be checked.
+     *
      * @return array{0: array<string, non-empty-array<int, string>>, 1: array<int, Finding>} The names of the new texts
      *                                                                                     by the file, and the findings
      *                                                                                     that need a review.
      */
-    private function findNewTexts(string $root): array
+    private function findNewTexts(string $root, array &$errors): array
     {
         $rule = $this->findPatchRule();
         if ($rule === null) {
@@ -215,8 +229,14 @@ final class ManualFixer
                 continue;
             }
 
-            $old = $this->read($root . '/' . $file, $file);
-            [$content, , $fileOpen] = $this->process($file, $old);
+            try {
+                $old = $this->read($root . '/' . $file, $file);
+                [$content, , $fileOpen] = $this->process($file, $old);
+            } catch (\UnexpectedValueException $exception) {
+                $errors[] = $exception->getMessage();
+
+                continue;
+            }
             \array_push($open, ...$fileOpen);
 
             $new = \array_diff_key(Snippets::parse($content), Snippets::parse($old));

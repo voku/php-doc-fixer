@@ -105,10 +105,10 @@ final class DeprecationRule implements Rule
         \preg_match_all('/&warn\.deprecated\.(?:function|alias)-(\d+-\d+)-0\b/', $content, $matches);
         $versions = \str_replace('-', '.', $matches[1]);
 
-        // the same in the words of the page, but not e.g. "Passing null is deprecated"
+        // the same in the words of the page, but not e.g. "Calling this function with two arguments is deprecated"
         \preg_match_all('~<(warning|caution|note)\b.*?</\1>~s', $content, $matches);
         foreach ($matches[0] as $text) {
-            if (\preg_match('/\bthis (?:function|method|alias)\b[^.]*?\bdeprecated (?:as of|since|in) PHP (\d+\.\d+)/i', $this->toText($text), $match) === 1) {
+            if (\preg_match('/\bthis (?:function|method|alias) (?:has been|is|was)(?: now)? deprecated (?:as of|since|in) PHP (\d+\.\d+)/i', $this->toText($text), $match) === 1) {
                 $versions[] = $match[1];
             }
         }

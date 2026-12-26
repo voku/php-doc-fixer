@@ -100,6 +100,10 @@ final class ChangelogTest extends ManualTestCase
             self::createPage($synopsis, '', '<refsynopsisdiv><caution><simpara>This function is <emphasis>deprecated</emphasis> as of PHP 8.5.0.</simpara></caution></refsynopsisdiv>'),
             ['5 demo_old(): deprecated since PHP 8.6 in the stub, but since PHP 8.5 on the page'],
         ];
+        yield 'another version for some arguments' => [
+            self::createPage($synopsis, $changelog, \sprintf(self::WARNING, 'function') . '<refsynopsisdiv><note><simpara>For this function, passing &null; is deprecated as of PHP 8.1. Calling this function with two arguments is deprecated as of PHP 8.4.</simpara></note></refsynopsisdiv>'),
+            [],
+        ];
         yield 'another version in the changelog' => [
             self::createPage($synopsis, self::createChangelog(self::createRow('8.5.0', 'This function has been deprecated.'))),
             ['5 demo_old(): deprecated since PHP 8.6 in the stub, but since PHP 8.5 on the page'],
@@ -259,6 +263,11 @@ final class ChangelogTest extends ManualTestCase
         static::assertSame("<row\n role=\"a\">it's</row> &other;", $page->expandSnippets('&one; &other;'));
         static::assertTrue($page->hasSnippet('two'));
         static::assertFalse($page->hasSnippet('old'));
+
+        $page = new Page('demo.xml', '', ['row' => "<row xmlns=\"x\">\n <entry>\n  Use <literal>\"a b\"</literal>\n  now.\n </entry>\n</row>"]);
+        static::assertSame('row', $page->findSnippet('<row> <entry>Use <literal>"a b"</literal> now.</entry></row>'));
+        static::assertNull($page->findSnippet('<row><entry>Use <literal>"ab"</literal> now.</entry></row>'));
+        static::assertNull($page->findSnippet('<row><entry>Use <literal>"a b"</literal>now.</entry></row>'));
     }
 
     /**

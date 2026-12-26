@@ -36,7 +36,7 @@ new constants of the sockets extension
 +    <simpara>
 +     Detaches the program that was attached with
 +     <constant>SO_ATTACH_REUSEPORT_CBPF</constant>.
-+     Available as of PHP 8.6.0 (Linux only.
++     Available as of PHP 8.6.0 (Linux only).
 +    </simpara>
 +   </listitem>
 +  </varlistentry>
@@ -57,7 +57,7 @@ new constants of the sockets extension
 +     Set the maximum time in milliseconds that transmitted data may remain
 +     unacknowledged before the connection is closed.
 +     If the value is <literal>0</literal>, the system default is used.
-+     Available as of PHP 8.6.0 (Linux only.
++     Available as of PHP 8.6.0 (Linux only).
 +    </simpara>
 +   </listitem>
 +  </varlistentry>

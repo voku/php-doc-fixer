@@ -112,6 +112,29 @@ final class ManualCommandTest extends ManualTestCase
         static::assertDirectoryDoesNotExist($this->manual . '/reference/missing');
         static::assertSame($text, \file_get_contents($this->manual . '/reference/demo/entities.ent'));
         static::assertSame([[], []], $fixer()->processPath($this->manual, $this->manual, true));
+
+        // e.g. the page was written, but there was no space left for the shared text
+        \unlink($this->manual . '/reference/demo/entities.ent');
+        [$fixed] = $fixer()->processPath($this->manual, $this->manual, true);
+        static::assertSame(['reference/demo/entities.ent'], \array_column($fixed, 'file'));
+        static::assertSame($text, \file_get_contents($this->manual . '/reference/demo/entities.ent'));
+    }
+
+    public function testBrokenSharedTextIsReportedAndThePagesAreFixed(): void
+    {
+        $patches = $this->createDirectory();
+        \file_put_contents($patches . '/demo.diff', "Title\n\n--- a/reference/other/entities.ent\n+++ b/reference/other/entities.ent\n@@ -1 +1,2 @@\n <entities>\n+<entity name=\"ext.other.new\">x</entity>\n");
+        \mkdir($this->manual . '/reference/other');
+        \file_put_contents($this->manual . '/reference/other/entities.ent', "<entities>\n");
+        \file_put_contents($this->manual . '/reference/demo/demo.xml', self::OLD);
+
+        $errors = [];
+        [$fixed] = (new ManualFixer(static::sources(), [], [new PatchRule($patches), new DeprecationRule()], ['warn.deprecated.function-8-6-0' => 'x']))
+            ->processPath($this->manual, $this->manual . '/reference/demo', true, $errors);
+
+        static::assertSame(['"<entities>" is not closed in reference/other/entities.ent:1'], $errors);
+        static::assertSame(['reference/demo/demo.xml'], \array_column($fixed, 'file'));
+        static::assertSame("<entities>\n", \file_get_contents($this->manual . '/reference/other/entities.ent'));
     }
 
     public function testPatchIsAppliedBeforeTheRules(): void
