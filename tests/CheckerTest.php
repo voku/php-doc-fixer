@@ -28,9 +28,22 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $PhpStubsInfo['mb_strpos']);
     }
 
-    public static function testPhpStubsReaderHandlesDeprecatedConstantsInCurrentStubs(): void
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideStubsWithDeprecatedConstants(): iterable
     {
-        $PhpStubsPath = __DIR__ . '/../vendor/jetbrains/phpstorm-stubs/imap/';
+        // only deprecated if the imap extension is loaded
+        yield 'imap' => [__DIR__ . '/../vendor/jetbrains/phpstorm-stubs/imap/', 'imap_setflag_full', 'options'];
+
+        yield 'core' => [__DIR__ . '/fixtures/stubs/deprecated-constant/', 'deprecated_constant', 'option'];
+    }
+
+    /**
+     * @dataProvider provideStubsWithDeprecatedConstants
+     */
+    public static function testPhpStubsReaderHandlesDeprecatedConstantsInCurrentStubs(string $PhpStubsPath, string $functionName, string $paramName): void
+    {
         $phpTypesFromPhpStubs = new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath);
 
         $deprecations = [];
@@ -53,7 +66,7 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         }
 
         static::assertSame([], $deprecations);
-        static::assertSame('int', $PhpStubsInfo['imap_setflag_full']['params']['options']);
+        static::assertSame('int', $PhpStubsInfo[$functionName]['params'][$paramName]);
     }
 
     public static function testPhpStubsReaderNormalizesRefinedPhpDocTypes(): void
@@ -72,6 +85,71 @@ final class CheckerTest extends \PHPUnit\Framework\TestCase
         ];
 
         static::assertSame($expected, $PhpStubsInfo['refined_phpdoc_types']);
+    }
+
+    public static function testPhpStubsReaderPrefersTheStubOverTheRunningPhpVersion(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            [
+                'return' => 'true',
+                'params' => [
+                    'not_the_runtime_name' => 'array',
+                    'second'               => 'float|null',
+                ],
+            ],
+            $PhpStubsInfo['strlen']
+        );
+        static::assertSame(['return' => 'string'], $PhpStubsInfo['ArrayObject::count']);
+        static::assertSame(
+            ['return' => '', 'params' => ['not_the_runtime_name' => 'string']],
+            $PhpStubsInfo['ArrayObject::__construct']
+        );
+        static::assertSame(['return' => ''], $PhpStubsInfo['ArrayObject::getFlags']);
+    }
+
+    public static function testPhpStubsReaderResolvesInheritedMethodsFromTheStubs(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            ['return' => 'null|string', 'params' => ['value' => 'int']],
+            $PhpStubsInfo['ArrayObject::inherited']
+        );
+        static::assertSame(
+            ['return' => 'null|string', 'params' => ['value' => 'int']],
+            $PhpStubsInfo['RuntimeSymbolsChild::fromInterface']
+        );
+    }
+
+    public static function testPhpStubsReaderResolvesOverriddenMethodsCaseInsensitive(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/runtime-symbols/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(['return' => 'stdClass'], $PhpStubsInfo['RuntimeSymbolsOverrideChild::MIXEDCase']);
+        static::assertArrayNotHasKey('RuntimeSymbolsOverrideChild::mixedCase', $PhpStubsInfo);
+    }
+
+    public static function testPhpStubsReaderUsesTheNewestLanguageLevelType(): void
+    {
+        $PhpStubsPath = __DIR__ . '/fixtures/stubs/language-level-types/';
+        $PhpStubsInfo = (new \voku\PhpDocFixer\PhpStubs\PhpStubsReader($PhpStubsPath))->parse();
+
+        static::assertSame(
+            [
+                'return' => 'Vendor\Newest|false',
+                'params' => [
+                    'handle'       => 'Vendor\Handle',
+                    'only_default' => 'string',
+                    'native'       => 'string',
+                ],
+            ],
+            $PhpStubsInfo['language_level_types']
+        );
     }
 
     public static function testPhpDocXmlReader(): void

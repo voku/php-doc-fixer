@@ -15,8 +15,8 @@
         }
     ],
     "require": {
-        "php": ">=7.4",
-        "voku/simple-php-code-parser": "^0.16.6 || ^0.21",
+        "php": ">=8.1",
+        "voku/simple-php-code-parser": "^0.22.20",
         "voku/simple_html_dom": "^4.8",
         "voku/portable-utf8": "~5.4",
         "symfony/console": "^5.4 || ^6.4 || ^7.0",

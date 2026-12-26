@@ -94,8 +94,11 @@ final class StaticAnalysisFixerCommand extends Command
                 continue;
             }
 
+            // an empty return type means "not declared" (e.g. constructors), so there is nothing to compare
+            $stubReturnType = $stubsInfo[$functionName_or_classAndMethodName]['return'] ?? '';
+
             if (
-                ($stubsInfo[$functionName_or_classAndMethodName]['return'] ?? '') !== ($types['return'] ?? '')
+                ($stubReturnType !== '' && $stubReturnType !== ($types['return'] ?? ''))
                 ||
                 \array_values($stubsInfo[$functionName_or_classAndMethodName]['params'] ?? []) !== \array_values($types['params'] ?? [])
             ) {
