@@ -6,7 +6,6 @@ namespace voku\PhpDocFixer\PhpStubs;
 
 use voku\PhpDocFixer\Type\TypeNormalizer;
 use voku\SimplePhpParser\Model\PHPAttribute;
-use voku\SimplePhpParser\Model\PHPClass;
 use voku\SimplePhpParser\Model\PHPFunction;
 use voku\SimplePhpParser\Parsers\Helper\ParserContainer;
 use voku\SimplePhpParser\Parsers\Helper\ParserOptions;
@@ -48,7 +47,8 @@ final class PhpStubsReader
         }
 
         foreach ($phpCode->getClasses() as $class) {
-            foreach ($this->findMethods($class, $phpCode) as $method) {
+            // the manual also documents inherited methods
+            foreach ($class->getMethodsWithInherited() as $method) {
                 $return[$class->name . '::' . $method->name] = $this->readTypes($method);
             }
         }
@@ -92,37 +92,6 @@ final class PhpStubsReader
     public function removeArrayValueInfo(string $phpdoc_type): string
     {
         return TypeNormalizer::removeArrayValueInfo($phpdoc_type);
-    }
-
-    /**
-     * The manual also documents inherited methods, so add the ones the class does not declare itself.
-     *
-     * @return array<string, \voku\SimplePhpParser\Model\PHPMethod>
-     */
-    public function findMethods(PHPClass $class, ParserContainer $phpCode): array
-    {
-        $methods = $class->methods;
-        $parents = [];
-
-        $visited = [$class->name => true];
-        $parentClass = $phpCode->getClass((string) $class->parentClass);
-        while ($parentClass !== null && !isset($visited[$parentClass->name])) {
-            $visited[$parentClass->name] = true;
-            $parents[] = $parentClass;
-            $parentClass = $phpCode->getClass((string) $parentClass->parentClass);
-        }
-
-        // this already includes the interfaces of the parent classes
-        foreach ($class->interfaces as $interfaceName) {
-            $parents[] = $phpCode->getInterface($interfaceName);
-        }
-
-        foreach (\array_filter($parents) as $parent) {
-            // method names are case-insensitive
-            $methods += \array_diff_ukey($parent->methods, $methods, 'strcasecmp');
-        }
-
-        return $methods;
     }
 
     /**
