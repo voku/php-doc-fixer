@@ -52,21 +52,26 @@ abstract class ManualTestCase extends TestCase
     }
 
     /**
+     * @param array<string, string> $snippets
+     *
      * @return array<int, string> E.g. "3 demo() $name: the message", and "?" at the start if a person has to look at it.
      */
-    protected static function check(Rule $rule, string $xml, string $file = 'reference/demo/demo.xml'): array
+    protected static function check(Rule $rule, string $xml, string $file = 'reference/demo/demo.xml', array $snippets = []): array
     {
         return \array_map(
             static fn (Finding $finding): string => ($finding->isFixable() ? '' : '? ') . $finding->line . ' ' . $finding->subject . ': ' . $finding->message,
-            $rule->check(new Page($file, $xml), static::sources())
+            $rule->check(new Page($file, $xml, $snippets), static::sources())
         );
     }
 
-    protected function fix(Rule $rule, string $xml, string $file = 'reference/demo/demo.xml'): string
+    /**
+     * @param array<string, string> $snippets
+     */
+    protected function fix(Rule $rule, string $xml, string $file = 'reference/demo/demo.xml', array $snippets = []): string
     {
         $path = $this->createDirectory() . '/page.xml';
         \file_put_contents($path, $xml);
-        (new ManualFixer(static::sources(), [], [$rule]))->processFile($path, $file, true);
+        (new ManualFixer(static::sources(), [], [$rule], $snippets))->processFile($path, $file, true);
 
         return (string) \file_get_contents($path);
     }

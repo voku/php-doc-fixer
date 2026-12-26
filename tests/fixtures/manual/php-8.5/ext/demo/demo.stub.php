@@ -26,6 +26,18 @@ namespace {
 
     function demo_nothing(): void {}
 
+    function demo_grown(int $a, bool $b = false, string $c = "", int $gone = 0): bool {}
+
+    function demo_old(): void {}
+
+    function demo_shape_flip(): bool {}
+
+    /** @alias demo_nothing */
+    function demo_old_alias(): void {}
+
+    /** @deprecated */
+    function demo_older(): void {}
+
     function demo_renamed(string $haystack, int $max_length = 10): string {}
 
     function demo_throws(int $value): string {}
@@ -54,6 +66,14 @@ namespace Demo {
         abstract public function area(): float {}
 
         public static function create(string $name): static {}
+
+        /**
+         * @return bool
+         * @alias demo_shape_flip
+         */
+        public function flip() {}
+
+        public function copy(): Shape {}
 
         /** @prefer-ref $factor */
         public function scale(mixed $factor): void {}

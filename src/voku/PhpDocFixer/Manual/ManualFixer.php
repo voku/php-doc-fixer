@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace voku\PhpDocFixer\Manual;
 
 use Symfony\Component\Finder\Finder;
+use voku\PhpDocFixer\Manual\Rule\ChangelogRule;
+use voku\PhpDocFixer\Manual\Rule\DeprecationRule;
 use voku\PhpDocFixer\Manual\Rule\ExampleRule;
 use voku\PhpDocFixer\Manual\Rule\ExceptionRule;
 use voku\PhpDocFixer\Manual\Rule\IniSettingRule;
@@ -37,6 +39,8 @@ final class ManualFixer
         SynopsisRule::class,
         ParameterNameRule::class,
         ReturnValueRule::class,
+        DeprecationRule::class,
+        ChangelogRule::class,
         IniSettingRule::class,
         ExceptionRule::class,
         ExampleRule::class,
@@ -51,9 +55,14 @@ final class ManualFixer
     /**
      * @param array<int, string>    $topics An empty list means all topics.
      * @param array<int, Rule>|null $rules
+     * @param array<string, string> $snippets See "Snippets".
      */
-    public function __construct(private readonly PhpSources $sources, private readonly array $topics = [], ?array $rules = null)
-    {
+    public function __construct(
+        private readonly PhpSources $sources,
+        private readonly array $topics = [],
+        ?array $rules = null,
+        private readonly array $snippets = []
+    ) {
         $this->rules = $rules ?? \array_map(static fn (string $rule): Rule => new $rule(), self::RULES);
     }
 
@@ -101,7 +110,7 @@ final class ManualFixer
         $fixed = [];
         $open = [];
         for ($pass = 0; $pass < self::MAX_PASSES; ++$pass) {
-            $page = new Page($displayPath, $content);
+            $page = new Page($displayPath, $content, $this->snippets);
             $findings = $this->check($page);
             $open = \array_values(\array_filter($findings, static fn (Finding $finding): bool => !$finding->isFixable()));
             $fixable = \array_values(\array_filter($findings, static fn (Finding $finding): bool => $finding->isFixable()));

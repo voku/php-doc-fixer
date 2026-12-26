@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace voku\tests\Manual;
 
+use voku\PhpDocFixer\Manual\Source\PhpSource;
 use voku\PhpDocFixer\Manual\Source\PhpSources;
 
 /**
@@ -82,6 +83,20 @@ final class PhpSourcesTest extends ManualTestCase
         static::assertSame(['8.4'], $exported->labels());
         static::assertStringContainsString('RETURN_NULL', (string) $exported->newest()->findCode('demo'));
         static::assertSame(['8.1', '8.6'], PhpSources::fromPaths([$directory, $directory . '@PHP-8.1'])->labels());
+    }
+
+    public function testVersionInDevelopmentIsNotReleased(): void
+    {
+        $directory = $this->createDirectory();
+        $this->writePhpVersion($directory, '8.7');
+        \file_put_contents($directory . '/main/php_version.h', '#define PHP_VERSION "8.7.0-dev"' . "\n");
+        $sources = PhpSources::fromPaths([...self::PHP_SRC, $directory]);
+
+        static::assertSame(['8.5', '8.6', '8.7'], $sources->labels());
+        static::assertSame(['8.5', '8.6'], \array_map(static fn (PhpSource $source): string => $source->label, $sources->released()));
+        static::assertNull($sources->findReleasedSignature('demo'));
+        static::assertSame('8.6', $sources->findReleasedSignature('demo_old')->deprecation->since ?? null);
+        static::assertNull(PhpSources::fromPaths([$directory])->findReleasedSignature('demo'));
     }
 
     public function testUnknownPath(): void

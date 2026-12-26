@@ -95,7 +95,8 @@ final class SignatureReader
             $function->returnType !== null,
             $parameters,
             $modifiers,
-            $this->findAlias($function) ?? $declaredName
+            $this->findAlias($function) ?? $declaredName,
+            $this->findDeprecation($function)
         );
     }
 
@@ -110,6 +111,20 @@ final class SignatureReader
             \in_array('@prefer-ref $' . $parameter->name, $function->tagsByName['prefer-ref'] ?? [], true),
             $parameter->is_vararg === true
         );
+    }
+
+    private function findDeprecation(PHPFunction $function): ?Deprecation
+    {
+        foreach ($function->attributes as $attribute) {
+            $since = $attribute->arguments['since'] ?? null;
+            if ($attribute->name === 'Deprecated' && \is_string($since)) {
+                $message = $attribute->arguments['message'] ?? null;
+
+                return new Deprecation($since, \is_string($message) ? $message : null);
+            }
+        }
+
+        return null;
     }
 
     private function findAlias(PHPFunction $function): ?string

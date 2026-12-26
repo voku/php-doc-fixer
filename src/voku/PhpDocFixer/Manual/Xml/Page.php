@@ -26,10 +26,15 @@ final class Page
     public readonly Element $root;
 
     /**
+     * @param array<string, string> $snippets See "Snippets".
+     *
      * @throws \UnexpectedValueException If the page can not be parsed, e.g. because the elements are not nested correctly.
      */
-    public function __construct(public readonly string $file, public readonly string $content)
-    {
+    public function __construct(
+        public readonly string $file,
+        public readonly string $content,
+        private readonly array $snippets = []
+    ) {
         $this->root = new Element('', [], 0, 0, null);
         $this->root->innerEnd = $this->root->end = \strlen($content);
 
@@ -77,6 +82,24 @@ final class Page
     public function inner(Element $element): string
     {
         return \substr($this->content, $element->innerStart, $element->innerEnd - $element->innerStart);
+    }
+
+    public function hasSnippet(string $name): bool
+    {
+        return isset($this->snippets[$name]);
+    }
+
+    /**
+     * Replaces the entities that are defined in "language-snippets.ent" with their text, all others stay.
+     */
+    public function expandSnippets(string $xml): string
+    {
+        // a snippet can contain another one
+        for ($i = 0; $i < 3; ++$i) {
+            $xml = (string) \preg_replace_callback('/&([\w.-]+);/', fn (array $match): string => $this->snippets[$match[1]] ?? $match[0], $xml);
+        }
+
+        return $xml;
     }
 
     public function text(Element $element): string

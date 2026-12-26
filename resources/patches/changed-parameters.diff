@@ -1,0 +1,327 @@
+parameters that are new or changed in PHP 8.6
+
+--- a/reference/intl/intlbreakiterator/getpartsiterator.xml
++++ b/reference/intl/intlbreakiterator/getpartsiterator.xml
+@@ -66,6 +66,29 @@
+   </simpara>
+  </refsect1>
+ 
++ <refsect1 role="changelog">
++  &reftitle.changelog;
++  <informaltable>
++   <tgroup cols="2">
++    <thead>
++     <row>
++      <entry>&Version;</entry>
++      <entry>&Description;</entry>
++     </row>
++    </thead>
++    <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry>
++       The declared type of <parameter>type</parameter> is <type>int</type> now;
++       previously, it was <type>string</type>.
++      </entry>
++     </row>
++    </tbody>
++   </tgroup>
++  </informaltable>
++ </refsect1>
++
+  <refsect1 role="examples">
+   &reftitle.examples;
+   <example>
+--- a/reference/openssl/functions/openssl-decrypt.xml
++++ b/reference/openssl/functions/openssl-decrypt.xml
+@@ -16,7 +16,7 @@
+    <methodparam choice="opt"><type>int</type><parameter>options</parameter><initializer>0</initializer></methodparam>
+    <methodparam choice="opt"><type>string</type><parameter>iv</parameter><initializer>""</initializer></methodparam>
+    <methodparam choice="opt"><type class="union"><type>string</type><type>null</type></type><parameter>tag</parameter><initializer>&null;</initializer></methodparam>
+-   <methodparam choice="opt"><type>string</type><parameter>aad</parameter><initializer>""</initializer></methodparam>
++   <methodparam choice="opt"><type class="union"><type>string</type><type>null</type></type><parameter>aad</parameter><initializer>""</initializer></methodparam>
+   </methodsynopsis>
+   <para>
+    Takes a raw or base64 encoded string and decrypts it using a given method and passphrase.
+@@ -109,9 +109,11 @@
+     <varlistentry>
+      <term><parameter>aad</parameter></term>
+      <listitem>
+-      <para>
+-       Additional authenticated data.
+-      </para>
++      <simpara>
++       Additional authenticated data. In SIV mode, &null; means that there is
++       none, while an empty string is authenticated as an empty element. In all
++       other modes, there is no difference between &null; and an empty string.
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+@@ -155,6 +157,10 @@
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry><parameter>aad</parameter> is now nullable.</entry>
++     </row>
+      <row>
+       <entry>8.1.0</entry>
+       <entry><parameter>tag</parameter> is now nullable.</entry>
+--- a/reference/openssl/functions/openssl-encrypt.xml
++++ b/reference/openssl/functions/openssl-encrypt.xml
+@@ -16,7 +16,7 @@
+    <methodparam choice="opt"><type>int</type><parameter>options</parameter><initializer>0</initializer></methodparam>
+    <methodparam choice="opt"><type>string</type><parameter>iv</parameter><initializer>""</initializer></methodparam>
+    <methodparam choice="opt"><type>string</type><parameter role="reference">tag</parameter><initializer>&null;</initializer></methodparam>
+-   <methodparam choice="opt"><type>string</type><parameter>aad</parameter><initializer>""</initializer></methodparam>
++   <methodparam choice="opt"><type class="union"><type>string</type><type>null</type></type><parameter>aad</parameter><initializer>""</initializer></methodparam>
+    <methodparam choice="opt"><type>int</type><parameter>tag_length</parameter><initializer>16</initializer></methodparam>
+   </methodsynopsis>
+   <para>
+@@ -99,9 +99,11 @@
+     <varlistentry>
+      <term><parameter>aad</parameter></term>
+      <listitem>
+-      <para>
+-       Additional authenticated data.
+-      </para>
++      <simpara>
++       Additional authenticated data. In SIV mode, &null; means that there is
++       none, while an empty string is authenticated as an empty element. In all
++       other modes, there is no difference between &null; and an empty string.
++      </simpara>
+      </listitem>
+     </varlistentry>
+     <varlistentry>
+@@ -153,6 +155,10 @@
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry><parameter>aad</parameter> is now nullable.</entry>
++     </row>
+      <row>
+       <entry>7.1.0</entry>
+       <entry>The <parameter>tag</parameter>, <parameter>aad</parameter> and <parameter>tag_length</parameter> parameters were added.</entry>
+--- a/reference/openssl/functions/openssl-sign.xml
++++ b/reference/openssl/functions/openssl-sign.xml
+@@ -15,6 +15,7 @@
+    <methodparam><modifier role="attribute">#[\SensitiveParameter]</modifier><type class="union"><type>OpenSSLAsymmetricKey</type><type>OpenSSLCertificate</type><type>array</type><type>string</type></type><parameter>private_key</parameter></methodparam>
+    <methodparam choice="opt"><type class="union"><type>string</type><type>int</type></type><parameter>algorithm</parameter><initializer><constant>OPENSSL_ALGO_SHA1</constant></initializer></methodparam>
+    <methodparam choice="opt"><type>int</type><parameter>padding</parameter><initializer>0</initializer></methodparam>
++   <methodparam choice="opt"><type>int</type><parameter>salt_length</parameter><initializer><constant>OPENSSL_RSA_PSS_SALTLEN_AUTO</constant></initializer></methodparam>
+   </methodsynopsis>
+   <para>
+    <function>openssl_sign</function> computes a signature for the
+@@ -90,6 +91,17 @@
+       </simpara>
+      </listitem>
+     </varlistentry>
++    <varlistentry>
++     <term><parameter>salt_length</parameter></term>
++     <listitem>
++      <simpara>
++       The length of the RSA-PSS salt in bytes, or one of the
++       <constant>OPENSSL_RSA_PSS_SALTLEN_<replaceable>*</replaceable></constant>
++       constants. It is only used if <parameter>padding</parameter> is
++       <constant>OPENSSL_PKCS1_PSS_PADDING</constant>.
++      </simpara>
++     </listitem>
++    </varlistentry>
+    </variablelist>
+   </para>
+  </refsect1>
+@@ -112,6 +124,12 @@
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry>
++       The optional parameter <parameter>salt_length</parameter> has been added.
++      </entry>
++     </row>
+      <row>
+       <entry>8.5.0</entry>
+       <entry>
+--- a/reference/openssl/functions/openssl-verify.xml
++++ b/reference/openssl/functions/openssl-verify.xml
+@@ -15,6 +15,7 @@
+    <methodparam><type class="union"><type>OpenSSLAsymmetricKey</type><type>OpenSSLCertificate</type><type>array</type><type>string</type></type><parameter>public_key</parameter></methodparam>
+    <methodparam choice="opt"><type class="union"><type>string</type><type>int</type></type><parameter>algorithm</parameter><initializer><constant>OPENSSL_ALGO_SHA1</constant></initializer></methodparam>
+    <methodparam choice="opt"><type>int</type><parameter>padding</parameter><initializer>0</initializer></methodparam>
++   <methodparam choice="opt"><type>int</type><parameter>salt_length</parameter><initializer><constant>OPENSSL_RSA_PSS_SALTLEN_AUTO</constant></initializer></methodparam>
+   </methodsynopsis>
+   <para>
+    <function>openssl_verify</function> verifies that the
+@@ -80,6 +81,17 @@ MIIBCgK...</literal>)
+       </simpara>
+      </listitem>
+     </varlistentry>
++    <varlistentry>
++     <term><parameter>salt_length</parameter></term>
++     <listitem>
++      <simpara>
++       The length of the RSA-PSS salt in bytes, or one of the
++       <constant>OPENSSL_RSA_PSS_SALTLEN_<replaceable>*</replaceable></constant>
++       constants. It is only used if <parameter>padding</parameter> is
++       <constant>OPENSSL_PKCS1_PSS_PADDING</constant>.
++      </simpara>
++     </listitem>
++    </varlistentry>
+    </variablelist>
+   </para>
+  </refsect1>
+@@ -112,6 +124,12 @@ MIIBCgK...</literal>)
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry>
++       The optional parameter <parameter>salt_length</parameter> has been added.
++      </entry>
++     </row>
+      <row>
+       <entry>8.5.0</entry>
+       <entry>
+--- a/reference/pcntl/functions/pcntl-signal.xml
++++ b/reference/pcntl/functions/pcntl-signal.xml
+@@ -12,7 +12,7 @@
+    <type>bool</type><methodname>pcntl_signal</methodname>
+    <methodparam><type>int</type><parameter>signal</parameter></methodparam>
+    <methodparam><type class="union"><type>callable</type><type>int</type></type><parameter>handler</parameter></methodparam>
+-   <methodparam choice="opt"><type>bool</type><parameter>restart_syscalls</parameter><initializer>&true;</initializer></methodparam>
++   <methodparam choice="opt"><type class="union"><type>bool</type><type>null</type></type><parameter>restart_syscalls</parameter><initializer>&null;</initializer></methodparam>
+   </methodsynopsis>
+   <para>
+    The <function>pcntl_signal</function> function installs a new
+@@ -89,12 +89,9 @@
+       </para>
+       <note>
+        <simpara>
+-        Although this parameter defaults to &true;, that default does not
+-        apply to <constant>SIGALRM</constant>: when
+-        <parameter>restart_syscalls</parameter> is not passed and
+-        <parameter>signal</parameter> is <constant>SIGALRM</constant>,
+-        system call restarting is disabled. Pass &true; explicitly to
+-        enable system call restarting for <constant>SIGALRM</constant>.
++        If this parameter is not passed or &null;, system call restarting is
++        enabled for all signals except <constant>SIGALRM</constant>. Pass
++        &true; explicitly to enable it for <constant>SIGALRM</constant>.
+        </simpara>
+       </note>
+      </listitem>
+@@ -138,6 +135,13 @@
+       </row>
+      </thead>
+      <tbody>
++      <row>
++       <entry>8.6.0</entry>
++       <entry>
++        <parameter>restart_syscalls</parameter> is now nullable, and defaults to
++        &null; instead of &true;.
++       </entry>
++      </row>
+       <row>
+        <entry>7.4.0</entry>
+        <entry>
+--- a/reference/sockets/functions/socket-addrinfo-lookup.xml
++++ b/reference/sockets/functions/socket-addrinfo-lookup.xml
+@@ -13,6 +13,7 @@
+    <methodparam><type>string</type><parameter>host</parameter></methodparam>
+    <methodparam choice="opt"><type class="union"><type>string</type><type>null</type></type><parameter>service</parameter><initializer>&null;</initializer></methodparam>
+    <methodparam choice="opt"><type>array</type><parameter>hints</parameter><initializer>[]</initializer></methodparam>
++   <methodparam choice="opt"><type>int</type><parameter role="reference">error_code</parameter><initializer>&null;</initializer></methodparam>
+   </methodsynopsis>
+   <para>
+    Lookup different ways we can connect to <parameter>host</parameter>.  The returned array contains
+@@ -50,6 +51,16 @@
+      </para>
+     </listitem>
+    </varlistentry>
++   <varlistentry>
++    <term><parameter>error_code</parameter></term>
++    <listitem>
++     <simpara>
++      If the lookup fails, this is set to the error code, one of the
++      <constant>EAI_<replaceable>*</replaceable></constant> constants.
++      Otherwise, it is not changed.
++     </simpara>
++    </listitem>
++   </varlistentry>
+   </variablelist>
+  </refsect1>
+ 
+@@ -86,6 +97,12 @@
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.6.0</entry>
++      <entry>
++       The optional parameter <parameter>error_code</parameter> has been added.
++      </entry>
++     </row>
+      <row>
+       <entry>8.5.0</entry>
+       <entry>
+--- a/reference/openssl/constants.xml
++++ b/reference/openssl/constants.xml
+@@ -164,16 +164,53 @@
+    </term>
+    <listitem>
+     <simpara>
+      RSA-PSS padding.
+      Available as of PHP 8.5.0.
+     </simpara>
+    </listitem>
+   </varlistentry>
++  <varlistentry xml:id="constant.openssl-rsa-pss-saltlen-digest">
++   <term>
++    <constant>OPENSSL_RSA_PSS_SALTLEN_DIGEST</constant>
++    (<type>int</type>)
++   </term>
++   <listitem>
++    <simpara>
++     The RSA-PSS salt has the same length as the digest.
++     Available as of PHP 8.6.0.
++    </simpara>
++   </listitem>
++  </varlistentry>
++  <varlistentry xml:id="constant.openssl-rsa-pss-saltlen-auto">
++   <term>
++    <constant>OPENSSL_RSA_PSS_SALTLEN_AUTO</constant>
++    (<type>int</type>)
++   </term>
++   <listitem>
++    <simpara>
++     A signature is created with the default RSA-PSS salt length of the OpenSSL
++     library, and is verified with the length that it was created with.
++     Available as of PHP 8.6.0.
++    </simpara>
++   </listitem>
++  </varlistentry>
++  <varlistentry xml:id="constant.openssl-rsa-pss-saltlen-max">
++   <term>
++    <constant>OPENSSL_RSA_PSS_SALTLEN_MAX</constant>
++    (<type>int</type>)
++   </term>
++   <listitem>
++    <simpara>
++     The RSA-PSS salt has the maximum length that the key and the digest allow.
++     Available as of PHP 8.6.0.
++    </simpara>
++   </listitem>
++  </varlistentry>
+  </variablelist>
+  </section>
+ 
+   <section xml:id="openssl.key-types">
+    <title>Key types</title>
+    <variablelist>
+     <varlistentry xml:id="constant.openssl-keytype-rsa">
+      <term>
