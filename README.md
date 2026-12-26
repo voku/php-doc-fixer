@@ -79,7 +79,7 @@ A patch is a normal diff of `doc-en` with a description in the first line, and t
 (echo 'exceptions of the Phar extension'; echo; git -C ../doc-en diff) > resources/patches/phar-exceptions.diff
 ```
 
-It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. Delete a patch as soon as it is merged in `php/doc-en`.
+It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. If the same lines are on the page more than once, use more context, e.g. `git diff -U5`. Delete a patch as soon as it is merged in `php/doc-en`.
 
 ### supported checks and sources
 

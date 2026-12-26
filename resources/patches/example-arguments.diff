@@ -1,0 +1,101 @@
+examples that call a function with wrong arguments
+
+--- a/reference/errorfunc/functions/error-log.xml
++++ b/reference/errorfunc/functions/error-log.xml
+@@ -155,7 +155,7 @@
+ <?php
+ // Send notification through the server log if we can not
+ // connect to the database.
+-if (!Ora_Logon($username, $password)) {
++if (!oci_connect($username, $password)) {
+     error_log("Oracle database not available!", 0);
+ }
+ 
+--- a/reference/ftp/functions/ftp-nb-put.xml
++++ b/reference/ftp/functions/ftp-nb-put.xml
+@@ -141,7 +141,7 @@ if ($ret != FTP_FINISHED) {
+ 
+ // Initiate
+ $ret = ftp_nb_put($ftp, "test.remote", "test.local", 
+-                      FTP_BINARY, ftp_size("test.remote"));
++                      FTP_BINARY, ftp_size($ftp, "test.remote"));
+ // OR: $ret = ftp_nb_put($ftp, "test.remote", "test.local", 
+ //                           FTP_BINARY, FTP_AUTORESUME);
+ 
+--- a/reference/image/functions/imagefilter.xml
++++ b/reference/image/functions/imagefilter.xml
+@@ -368,7 +368,7 @@ function negate($im)
+         for($y = 0; $y < imagesy($im); ++$y)
+         {
+             $index = imagecolorat($im, $x, $y);
+-            $rgb = imagecolorsforindex($index);
++            $rgb = imagecolorsforindex($im, $index);
+             $color = imagecolorallocate($im, 255 - $rgb['red'], 255 - $rgb['green'], 255 - $rgb['blue']);
+ 
+             imagesetpixel($im, $x, $y, $color);
+--- a/reference/ldap/functions/ldap-modify-batch.xml
++++ b/reference/ldap/functions/ldap-modify-batch.xml
+@@ -191,7 +191,7 @@ $modifs = [
+     ],
+ ];
+ ldap_modify_batch($connection, $dn, $modifs);
+-ldap_rename($connection, $dn, "cn=Jack Smith-Jones", NULL, TRUE);
++ldap_rename($connection, $dn, "cn=Jack Smith-Jones", "", TRUE);
+ ?>
+ ]]>
+     </programlisting>
+--- a/reference/mail/functions/mail.xml
++++ b/reference/mail/functions/mail.xml
+@@ -298,7 +298,7 @@ mail($to, $subject, $message, $headers);
+     <programlisting role="php">
+ <![CDATA[
+ <?php
+-mail('nobody@example.com', 'the subject', 'the message', null,
++mail('nobody@example.com', 'the subject', 'the message', [],
+    '-fwebmaster@example.com');
+ ?>
+ ]]>
+--- a/reference/pspell/functions/pspell-config-create.xml
++++ b/reference/pspell/functions/pspell-config-create.xml
+@@ -125,7 +125,7 @@
+ $pspell_config = pspell_config_create("en");
+ pspell_config_personal($pspell_config, "/var/dictionaries/custom.pws");
+ pspell_config_repl($pspell_config, "/var/dictionaries/custom.repl");
+-$pspell = pspell_new_personal($pspell_config, "en");
++$pspell = pspell_new_config($pspell_config);
+ ?>
+ ]]>
+     </programlisting>
+--- a/reference/soap/soapclient/soapcall.xml
++++ b/reference/soap/soapclient/soapcall.xml
+@@ -120,7 +120,7 @@ $client->SomeFunction($a, $b, $c);
+ 
+ $client->__soapCall("SomeFunction", array($a, $b, $c));
+ $client->__soapCall("SomeFunction", array($a, $b, $c), NULL,
+-                    new SoapHeader(), $output_headers);
++                    new SoapHeader("http://test-uri/", "SomeHeader"), $output_headers);
+ 
+ 
+ $client = new SoapClient(null, array('location' => "http://localhost/soap.php",
+--- a/reference/sockets/functions/socket-set-option.xml
++++ b/reference/sockets/functions/socket-set-option.xml
+@@ -131,7 +131,7 @@
+ <?php
+ $socket = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+ 
+-if (!is_resource($socket)) {
++if ($socket === false) {
+     echo 'Unable to create socket: '. socket_strerror(socket_last_error()) . PHP_EOL;
+ }
+ 
+--- a/reference/zlib/examples.xml
++++ b/reference/zlib/examples.xml
+@@ -63,7 +63,7 @@ $compressed .= deflate_add($deflateContext, ", and even more data!", ZLIB_FINISH
+ // Perform GZIP decompression:
+ $inflateContext = inflate_init(ZLIB_ENCODING_GZIP);
+ $uncompressed = inflate_add($inflateContext, $compressed, ZLIB_NO_FLUSH);
+-$uncompressed .= inflate_add($inflateContext, NULL, ZLIB_FINISH);
++$uncompressed .= inflate_add($inflateContext, "", ZLIB_FINISH);
+ echo $uncompressed;
+ ?>
+ ]]>
