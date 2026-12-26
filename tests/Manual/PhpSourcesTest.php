@@ -104,6 +104,18 @@ final class PhpSourcesTest extends ManualTestCase
         }
     }
 
+    public function testSameOrUnknownVersion(): void
+    {
+        $directory = $this->createDirectory();
+        $this->writePhpVersion($directory, '8.6');
+        $sources = PhpSources::fromPaths([...self::PHP_SRC, $directory]);
+        static::assertSame(['8.5', '8.6', '8.6'], $sources->labels());
+        static::assertSame(['8.5', '8.6'], \array_map(static fn (PhpSource $source): string => $source->label, $sources->released()));
+
+        \unlink($directory . '/main/php_version.h');
+        static::assertCount(0, PhpSources::fromPaths([$directory])->released());
+    }
+
     public function testUnknownPath(): void
     {
         $this->expectException(\InvalidArgumentException::class);
