@@ -1,0 +1,125 @@
+examples of pgsql that need a connection or expect a resource
+
+--- a/reference/pgsql/examples.xml
++++ b/reference/pgsql/examples.xml
+@@ -16,11 +16,11 @@
+ 
+ // Connecting, selecting database
+ $dbconn = pg_connect("host=localhost dbname=publishing user=www password=foo")
+-    or die('Could not connect: ' . pg_last_error());
++    or die('Could not connect');
+ 
+ // Performing SQL query
+ $query = 'SELECT * FROM authors';
+-$result = pg_query($dbconn, $query) or die('Query failed: ' . pg_last_error());
++$result = pg_query($dbconn, $query) or die('Query failed: ' . pg_last_error($dbconn));
+ 
+ // Printing results in HTML
+ echo "<table>\n";
+@@ -60,7 +60,7 @@ pg_close($dbconn);
+ // This function should be needed, since PostgreSQL connection binds database.
+ function pg_list_dbs($db)
+ {
+-    assert(is_resource($db));
++    assert($db instanceof PgSql\Connection);
+     $query = '
+ SELECT
+  d.datname as "Name",
+@@ -76,7 +76,7 @@ ORDER BY 1;
+ // List tables.
+ function pg_list_tables($db)
+ {
+-    assert(is_resource($db));
++    assert($db instanceof PgSql\Connection);
+     $query = "
+ SELECT
+  c.relname as \"Name\",
+@@ -95,7 +95,7 @@ ORDER BY 1;
+ // See also pg_meta_data(). It returns field definition as array.
+ function pg_list_fields($db, $table)
+ {
+-    assert(is_resource($db));
++    assert($db instanceof PgSql\Connection);
+     $query = "
+ SELECT
+  a.attname,
+--- a/reference/pgsql/functions/pg-host.xml
++++ b/reference/pgsql/functions/pg-host.xml
+@@ -80,7 +80,7 @@ $pgsql_conn = pg_connect("dbname=mark host=localhost");
+ if ($pgsql_conn) {
+    print "Successfully connected to: " . pg_host($pgsql_conn) . "<br/>\n";
+ } else {
+-   print pg_last_error($pgsql_conn);
++   print "Could not connect<br/>\n";
+    exit;
+ }
+ ?>
+--- a/reference/pgsql/functions/pg-lo-truncate.xml
++++ b/reference/pgsql/functions/pg-lo-truncate.xml
+@@ -82,11 +82,10 @@
+    $doc_oid = 189762345;
+    $database = pg_connect("dbname=jacarta");
+    pg_query($database, "begin");
+-   $handle = pg_lo_open($database, $doc_oid, "r");
++   $handle = pg_lo_open($database, $doc_oid, "w");
+    // Truncate to 0
+    pg_lo_truncate($handle, 0);
+    pg_query($database, "commit");
+-   echo $data;
+ ?>
+ ]]>
+     </programlisting>
+--- a/reference/pgsql/functions/pg-port.xml
++++ b/reference/pgsql/functions/pg-port.xml
+@@ -81,7 +81,7 @@ $pgsql_conn = pg_connect("dbname=mark host=localhost");
+ if ($pgsql_conn) {
+    print "Successfully connected to port: " . pg_port($pgsql_conn) . "<br/>\n";
+ } else {
+-   print pg_last_error($pgsql_conn);
++   print "Could not connect<br/>\n";
+    exit;
+ }
+ ?>
+--- a/reference/pgsql/functions/pg-trace.xml
++++ b/reference/pgsql/functions/pg-trace.xml
+@@ -120,11 +120,11 @@ $pgsql_conn = pg_connect("dbname=mark host=localhost");
+ 
+ if ($pgsql_conn) {
+    pg_trace('/tmp/trace.log', 'w', $pgsql_conn);
+-   pg_query("SELECT 1");
++   pg_query($pgsql_conn, "SELECT 1");
+    pg_untrace($pgsql_conn);
+    // Now /tmp/trace.log will contain backend communication
+ } else {
+-   print pg_last_error($pgsql_conn);
++   print "Could not connect<br/>\n";
+    exit;
+ }
+ ?>
+--- a/reference/pgsql/functions/pg-tty.xml
++++ b/reference/pgsql/functions/pg-tty.xml
+@@ -86,7 +86,7 @@ $pgsql_conn = pg_connect("dbname=mark host=localhost");
+ if ($pgsql_conn) {
+    print "Server debug TTY is: " . pg_tty($pgsql_conn) . "<br/>\n";
+ } else {
+-   print pg_last_error($pgsql_conn);
++   print "Could not connect<br/>\n";
+    exit;
+ }
+ ?>
+--- a/reference/pgsql/functions/pg-untrace.xml
++++ b/reference/pgsql/functions/pg-untrace.xml
+@@ -75,11 +75,11 @@ $pgsql_conn = pg_connect("dbname=mark host=localhost");
+ 
+ if ($pgsql_conn) {
+    pg_trace('/tmp/trace.log', 'w', $pgsql_conn);
+-   pg_query("SELECT 1");
++   pg_query($pgsql_conn, "SELECT 1");
+    pg_untrace($pgsql_conn);
+    // Now tracing of backend communication is disabled
+ } else {
+-   print pg_last_error($pgsql_conn);
++   print "Could not connect<br/>\n";
+    exit;
+ }
+ ?>

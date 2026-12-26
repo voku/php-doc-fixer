@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace voku\PhpDocFixer\Manual\Source;
 
-use Symfony\Component\Finder\Finder;
 use voku\PhpDocFixer\PhpStubs\PhpStubsReader;
 use voku\PhpDocFixer\Type\TypeNormalizer;
+use voku\SimplePhpParser\Model\BasePHPClass;
 use voku\SimplePhpParser\Model\PHPFunction;
 use voku\SimplePhpParser\Model\PHPMethod;
 use voku\SimplePhpParser\Model\PHPParameter;
@@ -18,21 +18,6 @@ final class SignatureReader
 {
     private const EXTENSION = '.stub.php';
 
-    /**
-     * @var array<string, string>
-     */
-    private array $files = [];
-
-    /**
-     * @var array<string, true> E.g. "ffi::sizeof $ptr".
-     */
-    private array $preferReference = [];
-
-    /**
-     * @var array<string, string> E.g. "join" => "implode".
-     */
-    private array $aliases = [];
-
     public function __construct(private readonly string $path)
     {
     }
@@ -42,20 +27,21 @@ final class SignatureReader
      */
     public function read(): array
     {
-        $stubs = new PhpStubsReader($this->path, true, self::EXTENSION);
-        $phpCode = $stubs->parseCode();
-        $ambiguous = $this->scanFiles();
+        $phpCode = (new PhpStubsReader($this->path, true, self::EXTENSION))->parseCode();
 
         $signatures = [];
         foreach ($phpCode->getFunctions() as $function) {
-            $signatures[\strtolower($function->name)] = $this->createSignature($function->name, $function->name, $function, null);
+            $signatures[\strtolower($function->name)] = $function->earlierDeclarations === []
+                ? $this->createSignature($function->name, $function->name, $function, null)
+                : false;
         }
 
         foreach ($phpCode->getClasses() as $class) {
-            foreach ($stubs->findMethods($class, $phpCode) as $method) {
+            foreach ($class->getMethodsWithInherited() as $method) {
                 $name = $class->name . '::' . $method->name;
-                $declaredName = \ltrim((string) $method->parentName, '\\') . '::' . $method->name;
-                $signatures[\strtolower($name)] = isset($ambiguous[\strtolower($declaredName)])
+                $declaredName = $method->parentName . '::' . $method->name;
+                $declaringClass = $phpCode->getClass((string) $method->parentName) ?? $phpCode->getInterface((string) $method->parentName);
+                $signatures[\strtolower($name)] = $this->isAmbiguous($method, $declaringClass)
                     ? false
                     : $this->createSignature($name, $declaredName, $method, $name === $declaredName ? $this->findModifiers($method) : null);
             }
@@ -64,55 +50,32 @@ final class SignatureReader
         foreach ($phpCode->getInterfaces() as $interface) {
             foreach ($interface->methods as $method) {
                 $name = $interface->name . '::' . $method->name;
-                $signatures[\strtolower($name)] = $this->createSignature($name, $name, $method, null);
+                $signatures[\strtolower($name)] = $this->isAmbiguous($method, $interface)
+                    ? false
+                    : $this->createSignature($name, $name, $method, null);
             }
         }
 
-        return \array_replace($signatures, \array_fill_keys(\array_keys(\array_intersect_key($signatures, $ambiguous)), false));
+        return $signatures;
     }
 
     /**
-     * Finds what the parser does not know: aliases, "@prefer-ref" parameters and names that are declared more than once.
-     *
-     * E.g. "apache_response_headers()" has a stub for every SAPI, and "#if" can lead to different signatures. The parser
-     * only keeps one of them, so there is no way to say which one the manual describes.
-     *
-     * @return array<string, true>
+     * E.g. "apache_response_headers()" has a stub for every SAPI, and "#if" can lead to different signatures: there is no
+     * way to say which one the manual describes.
      */
-    private function scanFiles(): array
+    private function isAmbiguous(PHPMethod $method, ?BasePHPClass $declaringClass): bool
     {
-        $count = [];
-        foreach ((new Finder())->files()->in($this->path)->name('*' . self::EXTENSION) as $file) {
-            $namespace = $class = '';
-            $preferReference = [];
-            $alias = null;
-            foreach (\explode("\n", $file->getContents()) as $line) {
-                if (\preg_match('/^\s*namespace\s+([\w\\\\]+)?/', $line, $match) === 1) {
-                    $namespace = isset($match[1]) ? $match[1] . '\\' : '';
-                } elseif (\preg_match('/^\s*(?:(?:final|abstract|readonly)\s+)*(?:class|interface|trait|enum)\s+(\w+)/', $line, $match) === 1) {
-                    $class = $match[1] . '::';
-                } elseif (\preg_match('/^\s*(?:(?:final|abstract|static|public|protected|private)\s+)*function\s+&?(\w+)\s*\(/', $line, $match) === 1) {
-                    $name = \strtolower($namespace . $class . $match[1]);
-                    $count[$name] = ($count[$name] ?? 0) + 1;
-                    foreach ($preferReference as $parameter) {
-                        $this->preferReference[$name . ' ' . $parameter] = true;
-                    }
-                    $preferReference = [];
-                    if ($alias !== null) {
-                        $this->aliases[$name] = $alias;
-                        $alias = null;
-                    }
-                } elseif (\preg_match('/@(?:implementation-)?alias\s+([\w\\\\:]+)/', $line, $match) === 1) {
-                    $alias = $match[1];
-                } elseif (\preg_match_all('/@prefer-ref\s+(\$\w+)/', $line, $matches) > 0) {
-                    \array_push($preferReference, ...$matches[1]);
-                } elseif (\preg_match('/^\s{0,4}\}\s*$/', $line) === 1) {
-                    $class = '';
-                }
+        if ($method->earlierDeclarations !== []) {
+            return true;
+        }
+
+        foreach ($declaringClass->earlierDeclarations ?? [] as $declaration) {
+            if (isset(\array_change_key_case($declaration->methods)[\strtolower($method->name)])) {
+                return true;
             }
         }
 
-        return \array_fill_keys(\array_keys(\array_filter($count, static fn (int $n): bool => $n > 1)), true);
+        return false;
     }
 
     /**
@@ -123,7 +86,7 @@ final class SignatureReader
     {
         $parameters = [];
         foreach ($function->parameters as $parameter) {
-            $parameters[$parameter->name] = $this->createParameter($declaredName, $parameter);
+            $parameters[$parameter->name] = $this->createParameter($function, $parameter);
         }
 
         return new Signature(
@@ -132,41 +95,28 @@ final class SignatureReader
             $function->returnType !== null,
             $parameters,
             $modifiers,
-            $this->aliases[\strtolower($declaredName)] ?? $declaredName
+            $this->findAlias($function) ?? $declaredName
         );
     }
 
-    private function createParameter(string $functionName, PHPParameter $parameter): Parameter
+    private function createParameter(PHPFunction $function, PHPParameter $parameter): Parameter
     {
         return new Parameter(
             $parameter->name,
             $this->splitTypes($parameter->type ?? $parameter->typeFromPhpDocSimple),
             $parameter->type !== null,
-            $this->findDefault($parameter),
+            $parameter->defaultValueSource,
             $parameter->is_passed_by_ref === true,
-            isset($this->preferReference[\strtolower($functionName) . ' $' . $parameter->name]),
+            \in_array('@prefer-ref $' . $parameter->name, $function->tagsByName['prefer-ref'] ?? [], true),
             $parameter->is_vararg === true
         );
     }
 
-    /**
-     * The value of e.g. "SORT_REGULAR" would depend on the running PHP, and "UNKNOWN" is not a constant at all, so use
-     * the expression from the source.
-     */
-    private function findDefault(PHPParameter $parameter): ?string
+    private function findAlias(PHPFunction $function): ?string
     {
-        if ($parameter->file === null || $parameter->startFilePos === null || $parameter->endFilePos === null) {
-            return null;
-        }
+        $alias = $function->tagsByName['alias'] ?? $function->tagsByName['implementation-alias'] ?? [''];
 
-        $this->files[$parameter->file] ??= (string) \file_get_contents($parameter->file);
-        $source = \substr(
-            $this->files[$parameter->file],
-            $parameter->startFilePos,
-            $parameter->endFilePos - $parameter->startFilePos + 1
-        );
-
-        return \preg_match('/\$' . \preg_quote($parameter->name, '/') . '\s*=\s*(.+)$/s', $source, $match) === 1 ? \trim($match[1]) : null;
+        return \preg_match('/^@(?:implementation-)?alias\s+([\w\\\\:]+)/', $alias[0], $match) === 1 ? $match[1] : null;
     }
 
     /**
