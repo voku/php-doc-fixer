@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace voku\PhpDocFixer\XmlDocs;
 
+use voku\PhpDocFixer\Manual\Synopsis;
+use voku\PhpDocFixer\Manual\Xml\Edit;
+use voku\PhpDocFixer\Manual\Xml\Element;
+use voku\PhpDocFixer\Manual\Xml\Page;
+
+/**
+ * Changes only the bytes of the types, everything else in the file stays as it is.
+ */
 final class XmlWriter
 {
     private string $xml_file_path;
@@ -35,161 +43,60 @@ final class XmlWriter
         if ($content === false) {
             throw new \InvalidArgumentException('Could not read the file: ' . $this->xml_file_path);
         }
-        $contentOrig = $content;
 
-        [$content, $updatedEntries] = $this->replaceTypesInContent($content, $newTypesByFunctionName);
-
-        if ($updatedEntries > 0 && $contentOrig !== $content) {
-            \file_put_contents($this->xml_file_path, $content);
-        }
-
-        return $updatedEntries;
-    }
-
-    /**
-     * @param array<string, array{return: string, params?: array<string, string>}> $newTypesByFunctionName
-     *
-     * @return array{0: string, 1: int}
-     */
-    private function replaceTypesInContent(string $content, array $newTypesByFunctionName): array
-    {
-        $xmlParser = new \voku\helper\XmlDomParser();
-        $xmlParser->autoRemoveXPathNamespaces();
-
-        $methodSynopses = $this->findSynopsisXml($content, 'methodsynopsis');
-        $constructorSynopses = $this->findSynopsisXml($content, 'constructorsynopsis');
-
-        if ($methodSynopses === [] && $constructorSynopses === []) {
-            return [$content, 0];
-        }
-
+        $page = new Page($this->xml_file_path, $content);
+        $edits = [];
         $updatedEntries = [];
-        foreach ($methodSynopses as $methodSynopsisXml) {
-            $methodsynopsis = $xmlParser->loadXml($methodSynopsisXml);
-            $functionNameOrMethodName = $methodsynopsis->findOne('methodname')->text();
-            if (!isset($newTypesByFunctionName[$functionNameOrMethodName])) {
+        foreach ($page->findAll('methodsynopsis', 'constructorsynopsis') as $synopsis) {
+            $nameElement = $synopsis->firstChild('methodname');
+            $name = $nameElement === null ? '' : $page->text($nameElement);
+            if (!isset($newTypesByFunctionName[$name])) {
                 continue;
             }
 
-            $newTypesXml = $this->replaceTypes($methodsynopsis, $newTypesByFunctionName[$functionNameOrMethodName]);
-            $contentBefore = $content;
-            $content = \str_replace($methodSynopsisXml, $newTypesXml, $content);
-            $content = \str_replace('</methodsynopsis>' . "\n\n", '</methodsynopsis>' . "\n", $content);
-            if ($content !== $contentBefore) {
-                $updatedEntries[$functionNameOrMethodName] = true;
+            $newEdits = $this->findEdits($page, $synopsis, $newTypesByFunctionName[$name]);
+            if ($newEdits !== []) {
+                \array_push($edits, ...$newEdits);
+                $updatedEntries[$name] = true;
             }
         }
 
-        foreach ($constructorSynopses as $constructorSynopsisXml) {
-            $constructorsynopsis = $xmlParser->loadXml($constructorSynopsisXml);
-            $functionNameOrMethodName = $constructorsynopsis->findOne('methodname')->text();
-            if (!isset($newTypesByFunctionName[$functionNameOrMethodName])) {
-                continue;
-            }
-
-            $newTypesXml = $this->replaceTypes($constructorsynopsis, $newTypesByFunctionName[$functionNameOrMethodName]);
-            $contentBefore = $content;
-            $content = \str_replace($constructorSynopsisXml, $newTypesXml, $content);
-            $content = \str_replace('</constructorsynopsis>' . "\n\n", '</constructorsynopsis>' . "\n", $content);
-            if ($content !== $contentBefore) {
-                $updatedEntries[$functionNameOrMethodName] = true;
-            }
+        if ($edits !== []) {
+            \file_put_contents($this->xml_file_path, $page->apply($edits)[0]);
         }
 
-        return [$content, \count($updatedEntries)];
+        return \count($updatedEntries);
     }
 
     /**
-     * @return array<int, string>
+     * @param array{return: string, params?: array<string, string>} $newTypes
+     *
+     * @return array<int, Edit>
      */
-    private function findSynopsisXml(string $content, string $xmlElement): array
+    private function findEdits(Page $page, Element $synopsis, array $newTypes): array
     {
-        \preg_match_all(
-            '#<' . $xmlElement . '(?:\s[^>]*)?>.*</' . $xmlElement . '>#Uis',
-            $content,
-            $matches
-        );
+        $edits = [$this->findEdit($page, $synopsis, $newTypes['return'] ?? '')];
+        foreach ($synopsis->childrenNamed('methodparam') as $parameter) {
+            $nameElement = $parameter->firstChild('parameter');
+            $name = $nameElement === null ? '' : $page->text($nameElement);
+            $edits[] = $this->findEdit($page, $parameter, $newTypes['params'][$name] ?? '');
+        }
 
-        return $matches[0] ?? [];
+        return \array_values(\array_filter($edits));
     }
 
     /**
-     * @param \voku\helper\XmlDomParser $xmlParser
-     * @param array                     $newTypes
-     *
-     * @return string
-     *
-     * @phpstan-param array{return: string, params?: array<string, string>} $newTypes
+     * @param Element $parent The synopsis or the parameter.
      */
-    private function replaceTypes(
-        \voku\helper\XmlDomParser $xmlParser,
-        array $newTypes
-    ): string {
-        $xml = $xmlParser->xml();
-
-        if ($newTypes['return']) {
-            $returnUnionNew = (array) \explode('|', $newTypes['return'] ?? []);
-        } else {
-            $returnUnionNew = [];
-        }
-        $returnUnionNewCount = \count($returnUnionNew);
-
-        if ($returnUnionNewCount === 0) {
-            // TODO: error in stubs?
-        } elseif ($this->extractNormalizedSynopsisType($xmlParser) !== $newTypes['return']) {
-            $returnUnionTypeFound = $xmlParser->findOneOrFalse('type.union') !== false;
-
-            if ($returnUnionTypeFound) {
-                $xml = (string) \preg_replace('#<type class="union">.*</type><methodname>#Usi', '###NEW_TYPE###<methodname>', $xml);
-            } elseif ($xmlParser->findOneOrFalse('type') !== false) {
-                $xml = (string) \preg_replace('#<type>.*</type><methodname>#Usi', '###NEW_TYPE###<methodname>', $xml);
-            }
-
-            $xml = \str_replace('###NEW_TYPE###', $this->buildTypeXml($returnUnionNew), $xml);
+    private function findEdit(Page $page, Element $parent, string $newType): ?Edit
+    {
+        $type = $parent->firstChild('type');
+        $documented = Synopsis::readTypes($page, $parent);
+        if ($type === null || $documented === null || $newType === '' || $this->normalizeTypeList($documented) === $newType) {
+            return null;
         }
 
-        if (isset($newTypes['params'])) {
-            $params = $xmlParser->findMultiOrFalse('//methodparam');
-            if ($params !== false) {
-                foreach ($params as $param) {
-                    $paramName = $param->findOne('parameter')->text();
-                    $escapedParamName = \preg_quote($paramName, '#');
-
-                    if (isset($newTypes['params'][$paramName])) {
-                        $paramTypesNew = (array) \explode('|', $newTypes['params'][$paramName]);
-                    } else {
-                        $paramTypesNew = [];
-                    }
-                    $paramTypesNewCount = \count($paramTypesNew);
-
-                    if ($paramTypesNewCount === 0) {
-                        // TODO: error in stubs?
-                        continue;
-                    }
-
-                    if ($this->extractNormalizedMethodParamType($param) === $newTypes['params'][$paramName]) {
-                        continue;
-                    }
-
-                    $paramUnionTypeFound = $param->findOneOrFalse('type.union') !== false;
-
-                    if ($paramUnionTypeFound) {
-                        $xml = (string) \preg_replace('#<methodparam([^>]*)><type class="union">.*</type><parameter>' . $escapedParamName . '#Usi', '<methodparam$1>###NEW_TYPE###<parameter>' . $paramName, $xml);
-                    } elseif ($param->findOneOrFalse('type') !== false) {
-                        $xml = (string) \preg_replace('#<methodparam([^>]*)><type>.*</type><parameter>' . $escapedParamName . '#Usi', '<methodparam$1>###NEW_TYPE###<parameter>' . $paramName, $xml);
-                    }
-
-                    $xml = \str_replace('###NEW_TYPE###', $this->buildTypeXml($paramTypesNew), $xml);
-                }
-            }
-        }
-
-        // fix :/
-        return \str_replace(
-            ['<void></void>'],
-            ['<void />'],
-            $xml
-        );
+        return Edit::replace($type, $this->buildTypeXml(\explode('|', $newType)));
     }
 
     /**
@@ -197,51 +104,9 @@ final class XmlWriter
      */
     private function buildTypeXml(array $types): string
     {
-        if (\count($types) <= 1) {
-            return '<type>' . $types[0] . '</type>';
-        }
+        $typeXml = '<type>' . \implode('</type><type>', $types) . '</type>';
 
-        $typeXml = '';
-        foreach ($types as $type) {
-            $typeXml .= '<type>' . $type . '</type>';
-        }
-
-        return '<type class="union">' . $typeXml . '</type>';
-    }
-
-    private function extractNormalizedSynopsisType(\voku\helper\XmlDomParser $xmlParser): string
-    {
-        $types = [];
-        $typeNodes = $xmlParser->findMultiOrFalse('methodsynopsis > type.union > type');
-        if ($typeNodes === false) {
-            $typeNodes = $xmlParser->findMultiOrFalse('constructorsynopsis > type.union > type');
-        }
-        if ($typeNodes !== false) {
-            foreach ($typeNodes as $typeNode) {
-                $types[] = $typeNode->text();
-            }
-        } elseif (($typeNode = $xmlParser->findOneOrFalse('methodsynopsis > type')) !== false) {
-            $types[] = $typeNode->text();
-        } elseif (($typeNode = $xmlParser->findOneOrFalse('constructorsynopsis > type')) !== false) {
-            $types[] = $typeNode->text();
-        }
-
-        return $this->normalizeTypeList($types);
-    }
-
-    private function extractNormalizedMethodParamType($xmlParser): string
-    {
-        $types = [];
-        $typeNodes = $xmlParser->findMultiOrFalse('methodparam > type.union > type');
-        if ($typeNodes !== false) {
-            foreach ($typeNodes as $typeNode) {
-                $types[] = $typeNode->text();
-            }
-        } elseif (($typeNode = $xmlParser->findOneOrFalse('methodparam > type')) !== false) {
-            $types[] = $typeNode->text();
-        }
-
-        return $this->normalizeTypeList($types);
+        return \count($types) === 1 ? $typeXml : '<type class="union">' . $typeXml . '</type>';
     }
 
     /**

@@ -52,6 +52,41 @@ final class CliCommandTest extends \PHPUnit\Framework\TestCase
         static::assertStringContainsString('first_function', $commandTester->getDisplay());
     }
 
+    public function testXmlWriterOnlyChangesTheTypeOfOneParameter(): void
+    {
+        $path = (string) \tempnam(\sys_get_temp_dir(), 'php-doc-fixer-');
+        $xml = <<<'XML'
+<!-- a comment -->
+<methodsynopsis role="demo">
+ <type>bool</type><methodname>demo</methodname>
+ <methodparam><type>string</type><parameter>first</parameter></methodparam>
+ <methodparam choice="opt"><type>string</type><parameter>second</parameter><initializer>""</initializer></methodparam>
+ <methodparam><type>int</type><parameter role="reference">third</parameter></methodparam>
+</methodsynopsis>
+
+
+<methodsynopsis>
+ <type>int</type><methodname>other</methodname>
+ <void/>
+</methodsynopsis>
+
+XML;
+
+        try {
+            \file_put_contents($path, $xml);
+            $writer = new \voku\PhpDocFixer\XmlDocs\XmlWriter($path);
+
+            static::assertTrue($writer->fix(['return' => 'bool', 'params' => ['first' => 'string', 'second' => 'string', 'third' => 'int|null']], 'demo'));
+            static::assertSame(
+                \str_replace('<type>int</type><parameter role="reference">third', '<type class="union"><type>int</type><type>null</type></type><parameter role="reference">third', $xml),
+                \file_get_contents($path)
+            );
+            static::assertFalse($writer->fix(['return' => 'int'], 'other'));
+        } finally {
+            \unlink($path);
+        }
+    }
+
     public function testPhpDocFixerCommandAutoFixesMatchingSynopsisInMultiSynopsisFile(): void
     {
         $tempDirectory = \sys_get_temp_dir() . '/php-doc-fixer-' . \bin2hex(\random_bytes(8));
