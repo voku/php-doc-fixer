@@ -10,6 +10,8 @@ use voku\PhpDocFixer\Manual\Rule\DeprecationRule;
 use voku\PhpDocFixer\Manual\Rule\ExampleRule;
 use voku\PhpDocFixer\Manual\Rule\ExceptionRule;
 use voku\PhpDocFixer\Manual\Rule\IniSettingRule;
+use voku\PhpDocFixer\Manual\Rule\ManualRule;
+use voku\PhpDocFixer\Manual\Rule\MissingPageRule;
 use voku\PhpDocFixer\Manual\Rule\ParameterNameRule;
 use voku\PhpDocFixer\Manual\Rule\PatchRule;
 use voku\PhpDocFixer\Manual\Rule\PlaceholderRule;
@@ -46,6 +48,7 @@ final class ManualFixer
         ExceptionRule::class,
         ExampleRule::class,
         PlaceholderRule::class,
+        MissingPageRule::class,
     ];
 
     /**
@@ -71,7 +74,7 @@ final class ManualFixer
      * Checks everything in the path. The shared texts of the patches are part of it, but only if a page uses them.
      *
      * @param string             $root   The directory of the manual, the patches are relative to it.
-     * @param array<int, string> $errors One for each file that could not be checked.
+     * @param array<int, string> $errors One for each file that could not be checked, also for the stubs of php-src.
      *
      * @return array{0: array<int, Finding>, 1: array<int, Finding>} See "processFile()".
      */
@@ -102,6 +105,16 @@ final class ManualFixer
 
         foreach (\array_keys($usedTexts) as $file) {
             \array_push($fixed, ...$this->processFile($root . '/' . $file, $file, $write)[0]);
+        }
+
+        foreach ($path === $root ? $this->rules : [] as $rule) {
+            if ($rule instanceof ManualRule && $this->isWanted($rule)) {
+                \array_push($open, ...$rule->finish($this->sources));
+            }
+        }
+
+        foreach ($this->sources->sources as $source) {
+            \array_push($errors, ...$source->errors());
         }
 
         return [$fixed, $open];
@@ -326,7 +339,7 @@ final class ManualFixer
                 continue;
             }
 
-            if ($this->topics !== [] && \array_intersect(\array_keys($rule::topics()), $this->topics) === []) {
+            if (!$this->isWanted($rule)) {
                 continue;
             }
 
@@ -338,6 +351,11 @@ final class ManualFixer
         }
 
         return $findings;
+    }
+
+    private function isWanted(Rule $rule): bool
+    {
+        return $this->topics === [] || \array_intersect(\array_keys($rule::topics()), $this->topics) !== [];
     }
 
     /**
