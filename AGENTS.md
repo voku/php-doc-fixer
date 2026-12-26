@@ -42,6 +42,22 @@ composer test
 
 ## Main commands
 
+### 0) Everything in one go
+
+```bash
+composer scan-all -- --report=report.md
+composer fix-all
+composer fix-all -- --only=<topic> ../doc-en/reference/<directory>
+```
+
+This expands to `php bin/phpdocfixer manual [--fix] ...`. Prefer it over the commands below: it checks all supported PHP versions, and more than types. `php bin/phpdocfixer manual --help` lists the topics, the README describes them.
+
+- one topic is one pull request, so use `--only` and split it further by directory if it is too large
+- "by rules" follows from `php-src`; "by patches" are hand-written changes from `resources/patches/`
+- everything under "To review" in the report needs a look into `php-src` before you change anything
+- if you fix something by hand that no rule can derive, add it as a patch; if a rule could derive it, extend the rule
+- delete a patch when its change is merged in `php/doc-en`
+
 ### 1) Scan `php/doc-en` against `php-src`
 
 ```bash
@@ -88,9 +104,9 @@ php bin/phpdocfixer static_analysis ../psalm/dictionaries/CallMap_84.php
 2. run `composer install --prefer-dist`
 3. run `composer test`
 4. choose a reviewable target directory inside `../doc-en/reference/`
-5. run `composer scan-docs -- <target>`
-6. run `composer fix-docs -- <target>`
-7. run `composer scan-docs -- <target>` again
+5. run `composer scan-all -- --report=report.md <target>`
+6. run `composer fix-all -- --only=<topic> <target>`
+7. run `composer scan-all -- <target>` again
 8. inspect the diff in `../doc-en`
 9. keep the change set narrow enough for review
 10. open the pull request in `php/doc-en`
@@ -102,12 +118,13 @@ php bin/phpdocfixer static_analysis ../psalm/dictionaries/CallMap_84.php
   - `../doc-en/reference/bc/`
   - `../doc-en/reference/mysqli/`
   - `../doc-en/reference/array/`
-- let `fix-docs` handle the automatic updates first
-- use the second `scan-docs` output as the manual follow-up list
+- let `fix-all` handle the automatic updates first
+- use the report of `scan-all` as the manual follow-up list
 - do not mix fixer changes in this repository with XML changes in `php/doc-en` unless the task explicitly asks for both
 
 ## Behavior notes
 
+- `manual` only fixes what is wrong in all supported PHP versions; a difference to only some of them needs a changelog entry
 - `run` compares return types and parameter names/types
 - `static_analysis` compares return types and parameter type order
 - `run` defaults to PhpStorm stubs if `--stubs-path` is omitted, so use the composer shortcuts or pass `../php-src/` explicitly for manual-page work

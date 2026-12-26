@@ -33,9 +33,57 @@ php-doc-workspace/
 └── psalm/            # optional
 ```
 
+### fix the whole manual in one go
+
+```bash
+composer scan-all    # shows what is wrong, and changes nothing
+composer fix-all     # fixes everything that is certain
+```
+
+Both use `../doc-en` and `../php-src`. Pass options and another path after `--`:
+
+```bash
+composer scan-all -- --report=report.md                      # also lists everything that a person has to review
+composer fix-all -- --only=parameter-names                   # one topic, so that the pull request stays small
+composer fix-all -- ../doc-en/reference/phar                 # one directory or one page
+composer fix-all -- --php-src=../php-src-8.5 --php-src=../php-src-8.6
+php bin/phpdocfixer manual --help                            # all topics and options
+```
+
+The manual describes all supported versions, so a difference is only fixed if the manual is wrong for **every** version. If it is still right for one of them, then the change needs an entry in the changelog of the page. For a git clone, the four newest `PHP-x.y` branches are read in addition to the checked-out files; the clone itself is not touched, but the branches have to be there (`git fetch origin PHP-8.5:refs/remotes/origin/PHP-8.5` for a shallow clone).
+
+There are two kinds of fixes, and the output counts them separately:
+
+- **by rules**: the change follows from `php-src`, so new mistakes are found too.
+- **by patches**: a person wrote and checked the change, e.g. the description of an exception. These are in `resources/patches/`.
+
+| Topic | Compared with | Fixes |
+| --- | --- | --- |
+| `synopsis-types`, `synopsis-parameters`, `synopsis-modifiers` | the stubs | if it is unambiguous |
+| `parameter-names` | the stubs | if only one parameter can be meant |
+| `return-values` | the return type in the stubs | `&return.success;`, `&return.void;` and `&return.true.always;` |
+| `ini-settings` | the `PHP_INI_ENTRY()` macros in the C files | if the handler has no check of its own |
+| `examples` | the PHP syntax and the signatures of the called functions | only reported |
+| `example-outputs` | the messages of PHP 8 | "Undefined index/offset/variable" |
+| `exceptions` | the C code of the function (only the newest version) | only reported |
+| `placeholders` | the text of the template for new pages | only reported |
+| all others | | only patches |
+
+Examples are parsed, but never executed. So an output that is wrong for another reason is not found.
+
+#### patches
+
+A patch is a normal diff of `doc-en` with a description in the first line, and the name of the file is the topic:
+
+```bash
+(echo 'exceptions of the Phar extension'; echo; git -C ../doc-en diff) > resources/patches/phar-exceptions.diff
+```
+
+It is only applied if the text around it is still the same and unique. A page that already has the change is skipped, and a page that was changed in another way is reported. Delete a patch as soon as it is merged in `php/doc-en`.
+
 ### supported checks and sources
 
-This repository supports two comparison modes:
+Besides `manual`, this repository supports two comparison modes for the types:
 
 1. **Documentation sync (`run`)**
    - compares XML synopsis types from `php/doc-en/reference/`
@@ -61,9 +109,13 @@ For `php/doc-en` pull requests, use `php-src` as the source of truth.
 ### project shortcuts
 ```bash
 composer test
+composer scan-all
+composer fix-all
 composer scan-docs -- ../doc-en/reference/
 composer fix-docs -- ../doc-en/reference/
 ```
+
+`scan-docs` and `fix-docs` only compare types, and only with the checked-out version of `php-src`. Prefer `scan-all` and `fix-all` for pull requests.
 
 `scan-docs` and `fix-docs` use `../php-src` with `.stub.php` files so `php-src` is the source of truth for `php/doc-en` pull requests.
 

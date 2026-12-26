@@ -40,6 +40,24 @@ final class PhpStubsReader
      */
     public function parse(): array
     {
+        $phpCode = $this->parseCode();
+
+        $return = [];
+        foreach ($phpCode->getFunctions() as $function) {
+            $return[$function->name] = $this->readTypes($function);
+        }
+
+        foreach ($phpCode->getClasses() as $class) {
+            foreach ($this->findMethods($class, $phpCode) as $method) {
+                $return[$class->name . '::' . $method->name] = $this->readTypes($method);
+            }
+        }
+
+        return $return;
+    }
+
+    public function parseCode(): ParserContainer
+    {
         // Predefined constants in default values are still read from the running PHP, but e.g. "NIL" is deprecated there.
         \set_error_handler(
             static function (int $severity, string $message): bool {
@@ -54,7 +72,7 @@ final class PhpStubsReader
         try {
             // The stubs are the source of truth: with reflection the result would depend on the running PHP version, the
             // loaded extensions and even on polyfills.
-            $phpCode = PhpCodeParser::getPhpFiles(
+            return PhpCodeParser::getPhpFiles(
                 $this->path,
                 [],
                 [],
@@ -64,19 +82,6 @@ final class PhpStubsReader
         } finally {
             \restore_error_handler();
         }
-
-        $return = [];
-        foreach ($phpCode->getFunctions() as $function) {
-            $return[$function->name] = $this->readTypes($function);
-        }
-
-        foreach ($phpCode->getClasses() as $class) {
-            foreach ($this->findMethods($class, $phpCode) as $method) {
-                $return[$class->name . '::' . $method->name] = $this->readTypes($method);
-            }
-        }
-
-        return $return;
     }
 
     /**
@@ -94,7 +99,7 @@ final class PhpStubsReader
      *
      * @return array<string, \voku\SimplePhpParser\Model\PHPMethod>
      */
-    private function findMethods(PHPClass $class, ParserContainer $phpCode): array
+    public function findMethods(PHPClass $class, ParserContainer $phpCode): array
     {
         $methods = $class->methods;
         $parents = [];

@@ -1,0 +1,346 @@
+exceptions of the Phar extension
+
+--- a/reference/phar/Phar/buildFromDirectory.xml
++++ b/reference/phar/Phar/buildFromDirectory.xml
+@@ -60,12 +60,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
++  <simpara>
++   This method throws <exceptionname>UnexpectedValueException</exceptionname> when unable
+    to instantiate the internal directory iterators,
+-   or a <classname>PharException</classname> if there were errors
++   or a <exceptionname>PharException</exceptionname> if there were errors
+    saving the phar archive.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/buildFromIterator.xml
++++ b/reference/phar/Phar/buildFromIterator.xml
+@@ -60,14 +60,14 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method returns <classname>UnexpectedValueException</classname> when the
++  <simpara>
++   This method throws an <exceptionname>UnexpectedValueException</exceptionname> when the
+    iterator returns incorrect values, such as an integer key instead of a
+-   string, a <classname>BadMethodCallException</classname> when an
++   string, a <exceptionname>BadMethodCallException</exceptionname> when an
+    SplFileInfo-based iterator is passed without a <parameter>baseDirectory</parameter>
+-   parameter, or a <classname>PharException</classname> if there were errors
++   parameter, or a <exceptionname>PharException</exceptionname> if there were errors
+    saving the phar archive.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/compress.xml
++++ b/reference/phar/Phar/compress.xml
+@@ -77,13 +77,14 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>BadMethodCallException</classname> if
++  <simpara>
++   Throws <exceptionname>UnexpectedValueException</exceptionname> if
+    the <link linkend="ini.phar.readonly">phar.readonly</link>
+-   INI variable is on, the <link linkend="ref.zlib">zlib</link>
++   INI variable is on, or if the phar archive is zip-based.
++   Throws <exceptionname>BadMethodCallException</exceptionname> if the <link linkend="ref.zlib">zlib</link>
+    extension is not available, or the <link linkend="ref.bzip2">bzip2</link> extension
+    is not enabled.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/convertToData.xml
++++ b/reference/phar/Phar/convertToData.xml
+@@ -88,14 +88,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
+-   to compress, an unknown compression method has been specified, the requested
+-   archive is buffering with <function>Phar::startBuffering</function> and
+-   has not concluded with <function>Phar::stopBuffering</function>, 
+-   and a <classname>PharException</classname> if any problems are encountered
++  <simpara>
++   This method throws <exceptionname>BadMethodCallException</exceptionname> when unable
++   to compress or an unknown compression method has been specified,
++   and a <exceptionname>PharException</exceptionname> if any problems are encountered
+    during the phar creation process.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/convertToExecutable.xml
++++ b/reference/phar/Phar/convertToExecutable.xml
+@@ -90,15 +90,13 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
+-   to compress, an unknown compression method has been specified, the requested
+-   archive is buffering with <function>Phar::startBuffering</function> and
+-   has not concluded with <function>Phar::stopBuffering</function>, an
+-   <classname>UnexpectedValueException</classname> if write support is disabled,
+-   and a <classname>PharException</classname> if any problems are encountered
++  <simpara>
++   This method throws <exceptionname>BadMethodCallException</exceptionname> when unable
++   to compress or an unknown compression method has been specified, an
++   <exceptionname>UnexpectedValueException</exceptionname> if write support is disabled,
++   and a <exceptionname>PharException</exceptionname> if any problems are encountered
+    during the phar creation process.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/createDefaultStub.xml
++++ b/reference/phar/Phar/createDefaultStub.xml
+@@ -83,10 +83,10 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>UnexpectedValueException</classname> if either parameter is longer
++  <simpara>
++   Throws <exceptionname>PharException</exceptionname> if either parameter is longer
+    than 400 bytes.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/Phar/decompress.xml
++++ b/reference/phar/Phar/decompress.xml
+@@ -78,11 +78,10 @@
+  <refsect1 role="errors">
+   &reftitle.errors;
+   <simpara>
+-   Throws <classname>BadMethodCallException</classname> if
++   Throws <exceptionname>UnexpectedValueException</exceptionname> if
+    the <link linkend="ini.phar.readonly">phar.readonly</link>
+-   INI variable is on, the <link linkend="ref.zlib">zlib</link>
+-   extension is not available, the <link linkend="ref.bzip2">bzip2</link> extension
+-   is not enabled, or a phar with the new filename already exists.
++   INI variable is on, or if the phar archive is zip-based.
++   Throws <exceptionname>BadMethodCallException</exceptionname> if a phar with the new filename already exists.
+   </simpara>
+  </refsect1>
+ 
+--- a/reference/phar/Phar/mungServer.xml
++++ b/reference/phar/Phar/mungServer.xml
+@@ -66,10 +66,10 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>UnexpectedValueException</classname> if any problems are
++  <simpara>
++   Throws <exceptionname>PharException</exceptionname> if any problems are
+    found with the passed in data.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="examples">
+--- a/reference/phar/Phar/webPhar.xml
++++ b/reference/phar/Phar/webPhar.xml
+@@ -150,13 +150,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>PharException</classname> when unable to open the internal
+-   file to output, or if
+-   called from a non-stub.  If an invalid array value is passed into
+-   <parameter>mimeTypes</parameter> or an invalid callback is passed into <parameter>rewrite</parameter>, then
+-   <classname>UnexpectedValueException</classname> is thrown.
+-  </para>
++  <simpara>
++   Throws <exceptionname>PharException</exceptionname> when unable to open the internal
++   file to output, if called from a non-stub, if an invalid array value is passed into
++   <parameter>mimeTypes</parameter>, or if the callback passed into <parameter>rewrite</parameter>
++   returns anything other than a <type>string</type> or &false;.
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/buildFromDirectory.xml
++++ b/reference/phar/PharData/buildFromDirectory.xml
+@@ -60,12 +60,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
++  <simpara>
++   This method throws <exceptionname>UnexpectedValueException</exceptionname> when unable
+    to instantiate the internal directory iterators,
+-   or a <classname>PharException</classname> if there were errors
++   or a <exceptionname>PharException</exceptionname> if there were errors
+    saving the phar archive.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/buildFromIterator.xml
++++ b/reference/phar/PharData/buildFromIterator.xml
+@@ -59,14 +59,14 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method returns <classname>UnexpectedValueException</classname> when the
++  <simpara>
++   This method throws an <exceptionname>UnexpectedValueException</exceptionname> when the
+    iterator returns incorrect values, such as an integer key instead of a
+-   string, a <classname>BadMethodCallException</classname> when an
++   string, a <exceptionname>BadMethodCallException</exceptionname> when an
+    SplFileInfo-based iterator is passed without a <parameter>baseDirectory</parameter>
+-   parameter, or a <classname>PharException</classname> if there were errors
++   parameter, or a <exceptionname>PharException</exceptionname> if there were errors
+    saving the phar archive.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/compressFiles.xml
++++ b/reference/phar/PharData/compressFiles.xml
+@@ -57,14 +57,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>BadMethodCallException</classname> if
+-   the <link linkend="ini.phar.readonly">phar.readonly</link>
+-   INI variable is on, the <link linkend="ref.zlib">zlib</link>
++  <simpara>
++   Throws <exceptionname>BadMethodCallException</exceptionname> if the <link linkend="ref.zlib">zlib</link>
+    extension is not available, or if any files are compressed using
+    bzip2 compression and the <link linkend="ref.bzip2">bzip2</link> extension
+    is not enabled.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="examples">
+--- a/reference/phar/PharData/convertToData.xml
++++ b/reference/phar/PharData/convertToData.xml
+@@ -89,14 +89,12 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
+-   to compress, an unknown compression method has been specified, the requested
+-   archive is buffering with <function>Phar::startBuffering</function> and
+-   has not concluded with <function>Phar::stopBuffering</function>, and a
+-   <classname>PharException</classname> if any problems are encountered
++  <simpara>
++   This method throws <exceptionname>BadMethodCallException</exceptionname> when unable
++   to compress or an unknown compression method has been specified,
++   and a <exceptionname>PharException</exceptionname> if any problems are encountered
+    during the phar creation process.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/convertToExecutable.xml
++++ b/reference/phar/PharData/convertToExecutable.xml
+@@ -88,15 +88,13 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   This method throws <classname>BadMethodCallException</classname> when unable
+-   to compress, an unknown compression method has been specified, the requested
+-   archive is buffering with <function>Phar::startBuffering</function> and
+-   has not concluded with <function>Phar::stopBuffering</function>, an
+-   <classname>UnexpectedValueException</classname> if write support is disabled,
+-   and a <classname>PharException</classname> if any problems are encountered
++  <simpara>
++   This method throws <exceptionname>BadMethodCallException</exceptionname> when unable
++   to compress or an unknown compression method has been specified, an
++   <exceptionname>UnexpectedValueException</exceptionname> if write support is disabled,
++   and a <exceptionname>PharException</exceptionname> if any problems are encountered
+    during the phar creation process.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/decompress.xml
++++ b/reference/phar/PharData/decompress.xml
+@@ -60,12 +60,10 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>BadMethodCallException</classname> if
+-   the <link linkend="ref.zlib">zlib</link>
+-   extension is not available, or the <link linkend="ref.bzip2">bzip2</link> extension
+-   is not enabled.
+-  </para>
++  <simpara>
++   Throws <exceptionname>UnexpectedValueException</exceptionname> if the archive is zip-based.
++   Throws <exceptionname>BadMethodCallException</exceptionname> if an archive with the new filename already exists.
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharData/setSignatureAlgorithm.xml
++++ b/reference/phar/PharData/setSignatureAlgorithm.xml
+@@ -73,12 +73,11 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>UnexpectedValueException</classname> for many errors,
+-   <classname>BadMethodCallException</classname> if called for a zip- or
+-   a tar-based phar archive, and a <classname>PharException</classname>
++  <simpara>
++   Throws <exceptionname>UnexpectedValueException</exceptionname> for many errors,
++   and a <exceptionname>PharException</exceptionname>
+    if any problems occur flushing changes to disk.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/phar/PharFileInfo/construct.xml
++++ b/reference/phar/PharFileInfo/construct.xml
+@@ -39,13 +39,13 @@
+ 
+  <refsect1 role="errors">
+   &reftitle.errors;
+-  <para>
+-   Throws <classname>BadMethodCallException</classname> if
++  <simpara>
++   Throws <exceptionname>BadMethodCallException</exceptionname> if
+    <link linkend="object.construct">__construct()</link> is called twice.
+-   Throws <classname>UnexpectedValueException</classname> if
++   Throws <exceptionname>RuntimeException</exceptionname> if
+    the phar URL requested is malformed, the requested
+    phar cannot be opened, or the file can't be found within the phar.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="examples">

@@ -19,6 +19,7 @@
         "voku/simple-php-code-parser": "^0.22.20",
         "voku/simple_html_dom": "^4.8",
         "voku/portable-utf8": "~5.4",
+        "nikic/php-parser": "^5.0",
         "symfony/console": "^5.4 || ^6.4 || ^7.0",
         "symfony/finder": "^5.4 || ^6.4 || ^7.0"
     },
@@ -38,6 +39,8 @@
     },
     "scripts": {
         "test": "phpunit",
+        "scan-all": "@php bin/phpdocfixer manual",
+        "fix-all": "@php bin/phpdocfixer manual --fix",
         "scan-docs": "@php bin/phpdocfixer run --stubs-path=../php-src --stubs-file-extension=.stub.php",
         "fix-docs": "@php bin/phpdocfixer run --auto-fix=true --stubs-path=../php-src --stubs-file-extension=.stub.php"
     },
