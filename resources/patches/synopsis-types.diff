@@ -1,0 +1,53 @@
+synopses with another type than the function
+
+--- a/reference/soap/soapheader/construct.xml
++++ b/reference/soap/soapheader/construct.xml
+@@ -62,10 +62,13 @@
+     <varlistentry>
+      <term><parameter>actor</parameter></term>
+      <listitem>
+-      <para>
++      <simpara>
+        Value of the <literal>actor</literal> attribute of the SOAP header
+-       element.
+-      </para>
++       element. If an <type>int</type> is passed, it must be one of
++       <constant>SOAP_ACTOR_NEXT</constant>,
++       <constant>SOAP_ACTOR_NONE</constant>, or
++       <constant>SOAP_ACTOR_UNLIMATERECEIVER</constant>.
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/spl/recursivetreeiterator/beginiteration.xml
++++ b/reference/spl/recursivetreeiterator/beginiteration.xml
+@@ -29,9 +29,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   A <classname>RecursiveIterator</classname>.
+-  </para>
++  <simpara>
++   &return.void;
++  </simpara>
+  </refsect1>
+ 
+ </refentry>
+--- a/reference/spl/recursivetreeiterator/callgetchildren.xml
++++ b/reference/spl/recursivetreeiterator/callgetchildren.xml
+@@ -28,9 +28,11 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   A <classname>RecursiveIterator</classname>.
+-  </para>
++  <simpara>
++   The children of the current element, as a
++   <classname>RecursiveIterator</classname>;
++   or &null; if the current element has no children.
++  </simpara>
+  </refsect1>
+ 
+ </refentry>

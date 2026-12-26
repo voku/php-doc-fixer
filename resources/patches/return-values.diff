@@ -1,0 +1,217 @@
+descriptions of the return value that contradict the return type
+
+--- a/reference/gmp/gmp/serialize.xml
++++ b/reference/gmp/gmp/serialize.xml
+@@ -26,9 +26,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   &return.void;
+-  </para>
++  <simpara>
++   Returns the data to serialize as an &array;.
++  </simpara>
+  </refsect1>
+ 
+ </refentry>
+--- a/reference/hash/hashcontext/serialize.xml
++++ b/reference/hash/hashcontext/serialize.xml
+@@ -26,9 +26,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   &return.void;
+-  </para>
++  <simpara>
++   Returns the data to serialize as an &array;.
++  </simpara>
+  </refsect1>
+ 
+ </refentry>
+--- a/reference/intl/intlchar/getpropertyvaluename.xml
++++ b/reference/intl/intlchar/getpropertyvaluename.xml
+@@ -85,10 +85,10 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
++  <simpara>
+    Returns the name, or &false; if either the <parameter>property</parameter> or the <parameter>type</parameter>
+-   is out of range. Returns &null; on failure.
+-  </para>
++   is out of range.
++  </simpara>
+   <para>
+    If a given <parameter>type</parameter> returns &false;, then all larger values of <parameter>type</parameter>
+    will return &false;, with one exception: if &false; is returned for <constant>IntlChar::SHORT_PROPERTY_NAME</constant>,
+--- a/reference/intl/intltimezone/getunknown.xml
++++ b/reference/intl/intltimezone/getunknown.xml
+@@ -34,9 +34,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   Returns <classname>IntlTimeZone</classname> or &null; on failure.
+-  </para>
++  <simpara>
++   Returns an <classname>IntlTimeZone</classname> object.
++  </simpara>
+  </refsect1>
+ 
+ </refentry>
+--- a/reference/phar/PharData/buildFromDirectory.xml
++++ b/reference/phar/PharData/buildFromDirectory.xml
+@@ -51,11 +51,11 @@
+  </refsect1>
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   <function>Phar::buildFromDirectory</function> returns an associative array
++  <simpara>
++   <methodname>PharData::buildFromDirectory</methodname> returns an associative array
+    mapping internal path of file to the full path of the file on the
+-   filesystem, &return.falseforfailure;.
+-  </para>
++   filesystem.
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="errors">
+--- a/reference/reflection/reflectionfunctionabstract/isgenerator.xml
++++ b/reference/reflection/reflectionfunctionabstract/isgenerator.xml
+@@ -21,10 +21,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   Returns &true; if the function is generator, &false; if it is not or &null;
+-   on failure.
+-  </para>
++  <simpara>
++   Returns &true; if the function is a generator, &false; otherwise.
++  </simpara>
+  </refsect1>
+ 
+ 
+--- a/reference/reflection/reflectionparameter/iscallable.xml
++++ b/reference/reflection/reflectionparameter/iscallable.xml
+@@ -33,10 +33,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   Returns &true; if the parameter is <type>callable</type>, &false; if it is
+-   not or &null; on failure.
+-  </para>
++  <simpara>
++   Returns &true; if the parameter is <type>callable</type>, &false; otherwise.
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/spl/splfixedarray/serialize.xml
++++ b/reference/spl/splfixedarray/serialize.xml
+@@ -26,9 +26,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   &return.void;
+-  </para>
++  <simpara>
++   Returns the data to serialize as an &array;.
++  </simpara>
+  </refsect1>
+ 
+ </refentry>
+--- a/reference/stream/functions/stream-context-set-options.xml
++++ b/reference/stream/functions/stream-context-set-options.xml
+@@ -54,9 +54,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   &return.success;
+-  </para>
++  <simpara>
++   &return.true.always;
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="errors">
+--- a/reference/stream/functions/stream-context-set-params.xml
++++ b/reference/stream/functions/stream-context-set-params.xml
+@@ -76,9 +76,9 @@
+ 
+  <refsect1 role="returnvalues"><!-- {{{ -->
+   &reftitle.returnvalues;
+-  <para>
+-   &return.success;
+-  </para>
++  <simpara>
++   &return.true.always;
++  </simpara>
+  </refsect1><!-- }}} -->
+ 
+  <refsect1 role="errors"><!-- {{{ -->
+--- a/reference/var/functions/get-resource-type.xml
++++ b/reference/var/functions/get-resource-type.xml
+@@ -44,10 +44,38 @@
+    by this function, the return value will be the string
+    <literal>Unknown</literal>.
+   </para>
+-  <para>
+-   This function will return &null; and generate an error if
++ </refsect1>
++
++ <refsect1 role="errors">
++  &reftitle.errors;
++  <simpara>
++   Throws a <exceptionname>TypeError</exceptionname> if
+    <parameter>resource</parameter> is not a <type>resource</type>.
+-  </para>
++  </simpara>
++ </refsect1>
++
++ <refsect1 role="changelog">
++  &reftitle.changelog;
++  <informaltable>
++   <tgroup cols="2">
++    <thead>
++     <row>
++      <entry>&Version;</entry>
++      <entry>&Description;</entry>
++     </row>
++    </thead>
++    <tbody>
++     <row>
++      <entry>8.0.0</entry>
++      <entry>
++       Now throws a <exceptionname>TypeError</exceptionname> if
++       <parameter>resource</parameter> is not a <type>resource</type>.
++       Previously, an <constant>E_WARNING</constant> was raised and &null; was returned.
++      </entry>
++     </row>
++    </tbody>
++   </tgroup>
++  </informaltable>
+  </refsect1>
+ 
+  <refsect1 role="examples">
+--- a/reference/xsl/xsltprocessor/transformtouri.xml
++++ b/reference/xsl/xsltprocessor/transformtouri.xml
+@@ -46,9 +46,9 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   Returns the number of bytes written or &false; if an error occurred.
+-  </para>
++  <simpara>
++   Returns the number of bytes written or <literal>-1</literal> if an error occurred.
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog" xml:id="xsltprocessor.transformtouri..changelog">

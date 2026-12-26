@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace voku\PhpDocFixer\Manual;
+
+use Symfony\Component\Finder\Finder;
+use voku\PhpDocFixer\Manual\Rule\ExampleRule;
+use voku\PhpDocFixer\Manual\Rule\ExceptionRule;
+use voku\PhpDocFixer\Manual\Rule\IniSettingRule;
+use voku\PhpDocFixer\Manual\Rule\ParameterNameRule;
+use voku\PhpDocFixer\Manual\Rule\PatchRule;
+use voku\PhpDocFixer\Manual\Rule\PlaceholderRule;
+use voku\PhpDocFixer\Manual\Rule\ReturnValueRule;
+use voku\PhpDocFixer\Manual\Rule\Rule;
+use voku\PhpDocFixer\Manual\Rule\SynopsisRule;
+use voku\PhpDocFixer\Manual\Source\PhpSources;
+use voku\PhpDocFixer\Manual\Xml\Page;
+
+/**
+ * Runs all rules for all pages.
+ */
+final class ManualFixer
+{
+    /**
+     * A change can make another one possible, e.g. the new name of a parameter for its default value.
+     */
+    private const MAX_PASSES = 5;
+
+    /**
+     * The patches are first: they were written for the text as it is in the manual.
+     *
+     * @var array<int, class-string<Rule>>
+     */
+    public const RULES = [
+        PatchRule::class,
+        SynopsisRule::class,
+        ParameterNameRule::class,
+        ReturnValueRule::class,
+        IniSettingRule::class,
+        ExceptionRule::class,
+        ExampleRule::class,
+        PlaceholderRule::class,
+    ];
+
+    /**
+     * @var array<int, Rule>
+     */
+    private array $rules;
+
+    /**
+     * @param array<int, string>    $topics An empty list means all topics.
+     * @param array<int, Rule>|null $rules
+     */
+    public function __construct(private readonly PhpSources $sources, private readonly array $topics = [], ?array $rules = null)
+    {
+        $this->rules = $rules ?? \array_map(static fn (string $rule): Rule => new $rule(), self::RULES);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function topics(): array
+    {
+        $topics = \array_merge(...\array_map(static fn (string $rule): array => $rule::topics(), self::RULES));
+        \ksort($topics);
+
+        return $topics;
+    }
+
+    /**
+     * @return array<int, string> The absolute paths of the pages.
+     */
+    public static function findPages(string $path): array
+    {
+        if (\is_file($path)) {
+            return [$path];
+        }
+
+        $files = [];
+        foreach ((new Finder())->files()->in($path)->name('*.xml')->sortByName() as $file) {
+            $files[] = $file->getPathname();
+        }
+
+        return $files;
+    }
+
+    /**
+     * @return array{0: array<int, Finding>, 1: array<int, Finding>} The fixed ones (or the ones that can be fixed,
+     *                                                               without "$write") and all others.
+     *
+     * @throws \UnexpectedValueException If the page can not be checked.
+     */
+    public function processFile(string $path, string $displayPath, bool $write): array
+    {
+        $original = $content = @\file_get_contents($path);
+        if ($content === false) {
+            throw new \UnexpectedValueException('Could not read ' . $displayPath);
+        }
+
+        $fixed = [];
+        $open = [];
+        for ($pass = 0; $pass < self::MAX_PASSES; ++$pass) {
+            $page = new Page($displayPath, $content);
+            $findings = $this->check($page);
+            $open = \array_values(\array_filter($findings, static fn (Finding $finding): bool => !$finding->isFixable()));
+            $fixable = \array_values(\array_filter($findings, static fn (Finding $finding): bool => $finding->isFixable()));
+            if ($fixable === []) {
+                break;
+            }
+
+            [$content, $applied] = $this->apply($page, $fixable);
+            \array_push($fixed, ...$applied);
+            // a broken file is worse than an outdated one
+            new Page($displayPath, $content);
+        }
+
+        if ($write && $content !== $original) {
+            $this->write($path, $content);
+        }
+
+        return [$fixed, $open];
+    }
+
+    /**
+     * The old page is only replaced by a complete new one, e.g. if the disk is full.
+     */
+    private function write(string $path, string $content): void
+    {
+        $temporary = $path . '.' . \bin2hex(\random_bytes(4)) . '.tmp';
+        if (
+            @\file_put_contents($temporary, $content) !== \strlen($content)
+            || !@\chmod($temporary, (int) \fileperms($path) & 0777)
+            || !@\rename($temporary, $path)
+        ) {
+            @\unlink($temporary);
+
+            throw new \RuntimeException('Could not write "' . $path . '".');
+        }
+    }
+
+    /**
+     * @return array<int, Finding>
+     */
+    private function check(Page $page): array
+    {
+        $findings = [];
+        foreach ($this->rules as $rule) {
+            if ($this->topics !== [] && \array_intersect(\array_keys($rule::topics()), $this->topics) === []) {
+                continue;
+            }
+
+            foreach ($rule->check($page, $this->sources) as $finding) {
+                if ($this->topics === [] || \in_array($finding->topic, $this->topics, true)) {
+                    $findings[] = $finding;
+                }
+            }
+        }
+
+        return $findings;
+    }
+
+    /**
+     * A finding is only applied as a whole. If it overlaps with another one, then the next pass finds it again.
+     *
+     * @param non-empty-array<int, Finding> $findings
+     *
+     * @return array{0: string, 1: non-empty-array<int, Finding>}
+     */
+    private function apply(Page $page, array $findings): array
+    {
+        $applied = [];
+        $edits = [];
+        foreach ($findings as $finding) {
+            $candidate = [...$edits, ...$finding->edits];
+            if ($page->apply($candidate)[1] !== []) {
+                continue;
+            }
+
+            $edits = $candidate;
+            $applied[] = $finding;
+        }
+
+        if ($applied === []) {
+            throw new \LogicException('The changes of "' . $findings[0]->subject . '" in ' . $page->file . ' overlap.');
+        }
+
+        $byRules = \array_merge(...\array_map(
+            static fn (Finding $finding): array => $finding->isPatch ? [] : $finding->edits,
+            $applied
+        ));
+
+        foreach ($page->convertParagraphs($byRules) as $conversion) {
+            // e.g. a patch can already have replaced the paragraph
+            $candidate = [...$edits, ...$conversion];
+            $edits = $page->apply($candidate)[1] === [] ? $candidate : $edits;
+        }
+
+        return [$page->apply($edits)[0], $applied];
+    }
+}

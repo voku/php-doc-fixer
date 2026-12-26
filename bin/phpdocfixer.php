@@ -22,6 +22,9 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
     /** @noinspection UnusedFunctionResultInspection */
     $app->add(new \voku\PhpDocFixer\CliCommand\StaticAnalysisFixerCommand());
 
+    /** @noinspection UnusedFunctionResultInspection */
+    $app->add(new \voku\PhpDocFixer\CliCommand\ManualCommand());
+
     /** @noinspection PhpUnhandledExceptionInspection */
     $app->run();
 })();

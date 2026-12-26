@@ -1,0 +1,221 @@
+references to parameters that do not exist
+
+--- a/reference/dom/domelement/setidattributenode.xml
++++ b/reference/dom/domelement/setidattributenode.xml
+@@ -32,10 +32,10 @@
+     <varlistentry>
+      <term><parameter>isId</parameter></term>
+      <listitem>
+-      <para>
+-       Set it to &true; if you want <parameter>name</parameter> to be of type
++      <simpara>
++       Set it to &true; if you want <parameter>attr</parameter> to be of type
+        ID, &false; otherwise.
+-      </para>
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+@@ -68,9 +68,9 @@
+     <varlistentry>
+      <term><constant>DOM_NOT_FOUND_ERR</constant></term>
+      <listitem>
+-      <para>
+-       Raised if <parameter>name</parameter> is not an attribute of this element.
+-      </para>
++      <simpara>
++       Raised if <parameter>attr</parameter> is not an attribute of this element.
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/dom/domelement/setidattributens.xml
++++ b/reference/dom/domelement/setidattributens.xml
+@@ -41,10 +41,10 @@
+     <varlistentry>
+      <term><parameter>isId</parameter></term>
+      <listitem>
+-      <para>
+-       Set it to &true; if you want <parameter>name</parameter> to be of type
++      <simpara>
++       Set it to &true; if you want <parameter>qualifiedName</parameter> to be of type
+        ID, &false; otherwise.
+-      </para>
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+@@ -77,9 +77,9 @@
+     <varlistentry>
+      <term><constant>DOM_NOT_FOUND_ERR</constant></term>
+      <listitem>
+-      <para>
+-       Raised if <parameter>name</parameter> is not an attribute of this element.
+-      </para>
++      <simpara>
++       Raised if <parameter>qualifiedName</parameter> is not an attribute of this element.
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/filesystem/functions/fscanf.xml
++++ b/reference/filesystem/functions/fscanf.xml
+@@ -61,7 +61,7 @@
+   </simpara>
+   <simpara>
+    If there are more substrings expected in the <parameter>format</parameter>
+-   than there are available within <parameter>string</parameter>,
++   than there are available within the line that was read,
+    &null; will be returned. On other errors, &false; will be returned.
+   </simpara>
+   <simpara>
+--- a/reference/iconv/functions/iconv-strpos.xml
++++ b/reference/iconv/functions/iconv-strpos.xml
+@@ -61,11 +61,11 @@
+     <varlistentry>
+      <term><parameter>encoding</parameter></term>
+      <listitem>
+-      <para>
++      <simpara>
+        If <parameter>encoding</parameter> parameter is omitted or &null;,
+-       <parameter>string</parameter> are assumed to be encoded in
++       <parameter>haystack</parameter> and <parameter>needle</parameter> are assumed to be encoded in
+        <link linkend="iconv.configuration">iconv.internal_encoding</link>.
+-      </para>
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/iconv/functions/iconv-strrpos.xml
++++ b/reference/iconv/functions/iconv-strrpos.xml
+@@ -50,11 +50,11 @@
+     <varlistentry>
+      <term><parameter>encoding</parameter></term>
+      <listitem>
+-      <para>
++      <simpara>
+        If <parameter>encoding</parameter> parameter is omitted or &null;,
+-       <parameter>string</parameter> are assumed to be encoded in
++       <parameter>haystack</parameter> and <parameter>needle</parameter> are assumed to be encoded in
+        <link linkend="iconv.configuration">iconv.internal_encoding</link>.
+-      </para>
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/pgsql/functions/pg-copy-to.xml
++++ b/reference/pgsql/functions/pg-copy-to.xml
+@@ -38,27 +38,27 @@
+     <varlistentry>
+      <term><parameter>table_name</parameter></term>
+      <listitem>
+-      <para>
+-       Name of the table from which to copy the data into <parameter>rows</parameter>.
+-      </para>
++      <simpara>
++       Name of the table from which to copy the data.
++      </simpara>
+      </listitem>
+     </varlistentry>
+     <varlistentry>
+      <term><parameter>separator</parameter></term>
+      <listitem>
+-      <para>
++      <simpara>
+        The token that separates values for each field in each element of
+-       <parameter>rows</parameter>.  Default is <literal>\t</literal>.
+-      </para>
++       the returned &array;.  Default is <literal>\t</literal>.
++      </simpara>
+      </listitem>
+     </varlistentry>
+     <varlistentry>
+      <term><parameter>null_as</parameter></term>
+      <listitem>
+-      <para>
++      <simpara>
+        How SQL <literal>NULL</literal> values are represented in the
+-       <parameter>rows</parameter>.  Default is <literal>\\N</literal> (<literal>"\\\\N"</literal>).
+-      </para>
++       returned &array;.  Default is <literal>\\N</literal> (<literal>"\\\\N"</literal>).
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>
+--- a/reference/pgsql/functions/pg-last-oid.xml
++++ b/reference/pgsql/functions/pg-last-oid.xml
+@@ -59,11 +59,11 @@
+ 
+  <refsect1 role="returnvalues">
+   &reftitle.returnvalues;
+-  <para>
+-   An <type>int</type> or <type>string</type> containing the OID assigned to the most recently inserted
+-   row in the specified <parameter>connection</parameter>, or &false; on error or
++  <simpara>
++   An <type>int</type> or <type>string</type> containing the OID assigned to the
++   row that the query of <parameter>result</parameter> inserted, or &false; on error or
+    no available OID.
+-  </para>
++  </simpara>
+  </refsect1>
+ 
+  <refsect1 role="changelog">
+--- a/reference/stream/functions/stream-socket-server.xml
++++ b/reference/stream/functions/stream-socket-server.xml
+@@ -36,14 +36,14 @@
+        The type of socket created is determined by the transport specified
+        using standard URL formatting: <literal>transport://target</literal>.
+       </para>
+-      <para>
++      <simpara>
+        For Internet Domain sockets (<constant>AF_INET</constant>) such as TCP and UDP, the
+        <literal>target</literal> portion of the 
+-       <parameter>remote_socket</parameter> parameter should consist of a
++       <parameter>address</parameter> parameter should consist of a
+        hostname or IP address followed by a colon and a port number.  For
+        Unix domain sockets, the <literal>target</literal> portion should
+        point to the socket file on the filesystem.
+-      </para>
++      </simpara>
+       <simpara>
+        Depending on the environment, Unix domain sockets may not be available.
+        A list of available transports can be retrieved using
+--- a/reference/uodbc/functions/odbc-tables.xml
++++ b/reference/uodbc/functions/odbc-tables.xml
+@@ -24,7 +24,7 @@
+    the following special semantics for the
+    <parameter>catalog</parameter>, <parameter>schema</parameter>,
+    <parameter>table</parameter>, and
+-   <parameter>table_type</parameter> are available:
++   <parameter>types</parameter> are available:
+    <itemizedlist>
+     <listitem>
+      <simpara>
+@@ -48,7 +48,7 @@
+     </listitem>
+     <listitem>
+      <simpara>
+-      If <parameter>table_type</parameter> is a single percent
++      If <parameter>types</parameter> is a single percent
+       character (%) and <parameter>catalog</parameter>,
+       <parameter>schema</parameter> and <parameter>table</parameter>
+       are empty strings, then the result set contains a list of
+@@ -99,15 +99,15 @@
+     <varlistentry>
+      <term><parameter>types</parameter></term>
+      <listitem>
+-      <para>
+-       If <parameter>table_type</parameter> is not an empty string, it
++      <simpara>
++       If <parameter>types</parameter> is not an empty string, it
+        must contain a list of comma-separated values for the types of
+        interest; each value may be enclosed in single quotes (<literal>'</literal>) or
+        unquoted. For example, <literal>'TABLE','VIEW'</literal> or <literal>TABLE, VIEW</literal>.  If the
+        data source does not support a specified table type,
+        <function>odbc_tables</function> does not return any results for
+        that type.
+-      </para>
++      </simpara>
+      </listitem>
+     </varlistentry>
+    </variablelist>

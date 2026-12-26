@@ -1,5 +1,11 @@
 # Changelog
 
+### Unreleased
+
+- add the command `manual` (`composer scan-all`, `composer fix-all`): checks the whole manual against all supported versions of php-src and fixes synopses, parameter names, return values, ini settings and outputs of examples
+- add reviewed patches for changes that do not follow from php-src
+- fix `run --auto-fix=true`: it deleted parameters if a type of a later parameter had changed, and it changed unrelated lines
+
 ### 0.1.0 (2020-11-16)
 
 - init

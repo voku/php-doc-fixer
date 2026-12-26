@@ -1,0 +1,397 @@
+outputs that are only correct for old PHP versions
+
+--- a/language/control-structures/foreach.xml
++++ b/language/control-structures/foreach.xml
+@@ -223,7 +223,7 @@
+   </para>
+ 
+   <para>
+-   A notice will be generated if there aren't enough array elements to fill
++   A warning will be generated if there aren't enough array elements to fill
+    the <function>list</function>:
+ 
+    <informalexample>
+--- a/language/oop5/anonymous.xml
++++ b/language/oop5/anonymous.xml
+@@ -60,11 +60,11 @@
+ });
+ ]]>
+   </programlisting>
+-  &example.outputs;
+-  <screen>
+-<![CDATA[
+-object(class@anonymous)#1 (1) {
+-  ["Command line code0x104c5b612":"class@anonymous":private]=>
++  &example.outputs.similar;
++  <screen>
++<![CDATA[
++object(SomeClass@anonymous)#1 (1) {
++  ["num":"SomeClass@anonymous":private]=>
+   int(10)
+ }
+ ]]>
+--- a/language/oop5/magic.xml
++++ b/language/oop5/magic.xml
+@@ -527,7 +527,7 @@
+     &example.outputs;
+     <screen>
+ <![CDATA[
+-string(60) "A::__set_state(array(
++string(61) "\A::__set_state(array(
+    'var1' => 5,
+    'var2' => 'foo',
+ ))"
+--- a/language/oop5/variance.xml
++++ b/language/oop5/variance.xml
+@@ -248,7 +248,7 @@
+    &example.outputs;
+    <screen>
+ <![CDATA[
+-Fatal error: Uncaught TypeError: Argument 1 passed to Animal::eat() must be an instance of AnimalFood, instance of Food given
++Fatal error: Uncaught TypeError: Animal::eat(): Argument #1 ($food) must be of type AnimalFood, Food given
+ ]]>
+    </screen>
+   </informalexample>
+--- a/language/operators/type.xml
++++ b/language/operators/type.xml
+@@ -188,7 +188,7 @@
+ bool(false)
+ bool(false)
+ bool(false)
+-PHP Fatal error:  instanceof expects an object instance, constant given
++bool(false)
+ ]]>
+    </screen>
+   </example>
+--- a/language/predefined/backedenum/from.xml
++++ b/language/predefined/backedenum/from.xml
+@@ -71,7 +71,7 @@
+ <![CDATA[
+ enum(Suit::Hearts)
+ 
+-Fatal error: Uncaught ValueError: "B" is not a valid backing value for enum "Suit" in /file.php:15
++Fatal error: Uncaught ValueError: "B" is not a valid backing value for enum Suit in /file.php:14
+ ]]>
+    </screen>
+   </example>
+--- a/language/types/array.xml
++++ b/language/types/array.xml
+@@ -880,18 +880,18 @@
+     <screen>
+ <![CDATA[
+ Checking 0:
+-Notice: Undefined index:  $i in /path/to/script.html on line 9
++Warning: Undefined array key "$i" in /path/to/script.html on line 12
+ Bad:
+ Good: 1
+-Notice: Undefined index:  $i in /path/to/script.html on line 11
++Warning: Undefined array key "$i" in /path/to/script.html on line 14
+ Bad:
+ Good: 1
+ 
+ Checking 1:
+-Notice: Undefined index:  $i in /path/to/script.html on line 9
++Warning: Undefined array key "$i" in /path/to/script.html on line 12
+ Bad:
+ Good: 2
+-Notice: Undefined index:  $i in /path/to/script.html on line 11
++Warning: Undefined array key "$i" in /path/to/script.html on line 14
+ Bad:
+ Good: 2
+ ]]>
+--- a/reference/array/functions/count.xml
++++ b/reference/array/functions/count.xml
+@@ -165,7 +165,7 @@
+ <![CDATA[
+ int(3)
+ 
+-Fatal error: Uncaught TypeError: count(): Argument #1 ($var) must be of type Countable .. on line 12
++Fatal error: Uncaught TypeError: count(): Argument #1 ($value) must be of type Countable|array, null given in example.php:7
+ ]]>
+     </screen>
+    </example>
+--- a/reference/errorfunc/functions/error-clear-last.xml
++++ b/reference/errorfunc/functions/error-clear-last.xml
+@@ -56,9 +56,9 @@
+ NULL
+ array(4) {
+   ["type"]=>
+-  int(8)
++  int(2)
+   ["message"]=>
+-  string(21) "Undefined variable: b"
++  string(21) "Undefined variable $b"
+   ["file"]=>
+   string(9) "%s"
+   ["line"]=>
+--- a/reference/errorfunc/functions/error-get-last.xml
++++ b/reference/errorfunc/functions/error-get-last.xml
+@@ -79,8 +79,8 @@
+ <![CDATA[
+ Array
+ (
+-    [type] => 8
+-    [message] => Undefined variable: a
++    [type] => 2
++    [message] => Undefined variable $a
+     [file] => C:\WWW\index.php
+     [line] => 2
+ )
+--- a/reference/funchand/functions/call-user-func.xml
++++ b/reference/funchand/functions/call-user-func.xml
+@@ -70,7 +70,7 @@
+          &example.outputs;
+          <screen>
+ <![CDATA[
+-Warning: Parameter 1 to increment() expected to be a reference, value given in …
++Warning: increment(): Argument #1 ($var) must be passed by reference, value given in …
+ 0
+ 1
+ 2
+--- a/reference/mbstring/functions/mb-detect-encoding.xml
++++ b/reference/mbstring/functions/mb-detect-encoding.xml
+@@ -112,8 +112,17 @@
+       <entry>&Description;</entry>
+      </row>
+     </thead>
+     <tbody>
++     <row>
++      <entry>8.3.0</entry>
++      <entry>
++       If <parameter>strict</parameter> is &false;, the closest matching
++       encoding is now returned. Previously, candidate encodings were
++       eliminated as soon as an invalid byte was found, so another encoding or
++       &false; could be returned.
++      </entry>
++     </row>
+      <row>
+       <entry>8.2.0</entry>
+       <entry>
+        <function>mb_detect_encoding</function> will no longer return
+@@ -177,9 +186,9 @@
+ <?php
+ // 'áéóú' encoded in ISO-8859-1
+ $str = "\xE1\xE9\xF3\xFA";
+ 
+-// The string is not valid ASCII or UTF-8, but UTF-8 is considered a closer match
++// The string is not valid ASCII or UTF-8, but the closest match is returned if strict is false
+ var_dump(mb_detect_encoding($str, ['ASCII', 'UTF-8'], false));
+ var_dump(mb_detect_encoding($str, ['ASCII', 'UTF-8'], true));
+ 
+ // If a valid encoding is found, the strict parameter does not change the result
+@@ -187,9 +196,18 @@
+ var_dump(mb_detect_encoding($str, ['ASCII', 'UTF-8', 'ISO-8859-1'], true));
+ ?>
+ ]]>
+     </programlisting>
+-    &example.outputs;
++    &example.outputs.83;
++    <screen>
++<![CDATA[
++string(5) "ASCII"
++bool(false)
++string(10) "ISO-8859-1"
++string(10) "ISO-8859-1"
++]]>
++    </screen>
++    &example.outputs.82;
+     <screen>
+ <![CDATA[
+ string(5) "UTF-8"
+ bool(false)
+--- a/reference/outcontrol/functions/ob-list-handlers.xml
++++ b/reference/outcontrol/functions/ob-list-handlers.xml
+@@ -38,7 +38,7 @@
+    an <link linkend="functions.internal">internal (built-in) function</link>
+    to <function>ob_start</function>.
+   </para>
+-  <para>
++  <simpara>
+    If a <type>callable</type> was passed to <function>ob_start</function>,
+    the <link linkend="language.namespaces.basics">fully qualified name</link>
+    of the <type>callable</type> is returned.
+@@ -48,8 +48,34 @@
+    of the object's <link linkend="language.oop5.magic.invoke">__invoke()</link>
+    method is returned.
+    If the <type>callable</type> is a <classname>Closure</classname>,
+-   <literal>"Closure::__invoke"</literal> is returned.
+-  </para>
++   the name of its function is returned, which for an
++   <link linkend="functions.anonymous">anonymous function</link> is similar to
++   <literal>"{closure:/path/to/example.php:12}"</literal>.
++  </simpara>
++ </refsect1>
++
++ <refsect1 role="changelog">
++  &reftitle.changelog;
++  <informaltable>
++   <tgroup cols="2">
++    <thead>
++     <row>
++      <entry>&Version;</entry>
++      <entry>&Description;</entry>
++     </row>
++    </thead>
++    <tbody>
++     <row>
++      <entry>8.5.0</entry>
++      <entry>
++       If the <type>callable</type> is a <classname>Closure</classname>,
++       the name of its function is now returned.
++       Previously, <literal>"Closure::__invoke"</literal> was returned.
++      </entry>
++     </row>
++    </tbody>
++   </tgroup>
++  </informaltable>
+  </refsect1>
+ 
+  <refsect1 role="examples">
+@@ -129,7 +155,7 @@
+ ?>
+ ]]>
+     </programlisting>
+-    &example.outputs;
++    &example.outputs.85.similar;
+     <screen>
+ <![CDATA[
+ array(1) {
+@@ -142,6 +168,18 @@
+ }
+ array(1) {
+   [0]=>
++  string(33) "{closure:/path/to/example.php:12}"
++}
++array(1) {
++  [0]=>
++  string(33) "{closure:/path/to/example.php:17}"
++}
++array(1) {
++  [0]=>
++  string(17) "Closure::__invoke"
++}
++array(1) {
++  [0]=>
+   string(7) "print_r"
+ }
+ array(1) {
+@@ -150,15 +188,48 @@
+ }
+ array(1) {
+   [0]=>
+-  string(17) "Closure::__invoke"
+-}
+-array(1) {
+-  [0]=>
+-  string(17) "Closure::__invoke"
+-}
+-array(1) {
+-  [0]=>
+-  string(17) "Closure::__invoke"
++  string(21) "MyClass::staticHandle"
++}
++array(1) {
++  [0]=>
++  string(15) "MyClass::handle"
++}
++array(1) {
++  [0]=>
++  string(17) "MyClass::__invoke"
++}
++]]>
++    </screen>
++    &example.outputs.84;
++    <screen>
++<![CDATA[
++array(1) {
++  [0]=>
++  string(22) "default output handler"
++}
++array(1) {
++  [0]=>
++  string(22) "default output handler"
++}
++array(1) {
++  [0]=>
++  string(17) "Closure::__invoke"
++}
++array(1) {
++  [0]=>
++  string(17) "Closure::__invoke"
++}
++array(1) {
++  [0]=>
++  string(17) "Closure::__invoke"
++}
++array(1) {
++  [0]=>
++  string(7) "print_r"
++}
++array(1) {
++  [0]=>
++  string(19) "userDefinedFunction"
+ }
+ array(1) {
+   [0]=>
+--- a/reference/reflection/reflectiongenerator/gettrace.xml
++++ b/reference/reflection/reflectiongenerator/gettrace.xml
+@@ -104,11 +104,11 @@
+     &example.outputs.similar;
+     <screen>
+ <![CDATA[
+-array(2) {
++array(3) {
+   [0]=>
+   array(4) {
+     ["file"]=>
+-    string(18) "example.php"
++    string(11) "example.php"
+     ["line"]=>
+     int(8)
+     ["function"]=>
+@@ -120,11 +120,19 @@
+   [1]=>
+   array(4) {
+     ["file"]=>
+-    string(18) "example.php"
++    string(11) "example.php"
+     ["line"]=>
+-    int(12)
++    int(13)
+     ["function"]=>
+     string(3) "bar"
++    ["args"]=>
++    array(0) {
++    }
++  }
++  [2]=>
++  array(2) {
++    ["function"]=>
++    string(3) "baz"
+     ["args"]=>
+     array(0) {
+     }
+--- a/reference/spl/splfixedarray.xml
++++ b/reference/spl/splfixedarray.xml
+@@ -169,7 +169,7 @@
+ string(3) "foo"
+ RuntimeException: Index invalid or out of range
+ RuntimeException: Index invalid or out of range
+-TypeError: Illegal offset type
++TypeError: Cannot access offset of type string on SplFixedArray
+ ]]>
+      </screen>
+     </example>
+--- a/reference/stream/functions/stream-socket-shutdown.xml
++++ b/reference/stream/functions/stream-socket-shutdown.xml
+@@ -114,8 +114,8 @@
+ <![CDATA[
+ int(5)
+ 
+-Notice: fwrite(): send of 5 bytes failed with errno=32 Broken pipe in test.php on line 9
+-int(0)
++Notice: fwrite(): Send of 5 bytes failed with errno=32 Broken pipe in test.php on line 9
++bool(false)
+ ]]>
+     </screen>
+    </example>
