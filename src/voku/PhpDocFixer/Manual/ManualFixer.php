@@ -203,9 +203,13 @@ final class ManualFixer
      */
     private function findNewTexts(string $root): array
     {
-        $texts = $open = [];
         $rule = $this->findPatchRule();
-        foreach ($rule === null ? [] : $rule->findFiles($this->topics) as $file) {
+        if ($rule === null) {
+            return [[], []];
+        }
+
+        $texts = $open = [];
+        foreach ($rule->findFiles($this->topics) as $file) {
             $isThere = \is_file($root . '/' . $file) || $rule->isNewFile($file);
             if (!$isThere || !\str_ends_with($file, '.ent')) {
                 continue;
@@ -232,9 +236,13 @@ final class ManualFixer
      */
     private function findNewPages(string $root, string $path): array
     {
-        $pages = [];
         $rule = $this->findPatchRule();
-        foreach ($rule === null ? [] : $rule->findFiles($this->topics) as $file) {
+        if ($rule === null) {
+            return [];
+        }
+
+        $pages = [];
+        foreach ($rule->findFiles($this->topics) as $file) {
             $page = $root . '/' . $file;
             if (
                 \str_ends_with($file, '.xml')
